@@ -1,0 +1,177 @@
+# Atfal Alburhan Backend
+
+Node.js + Express + MongoDB (Mongoose) API.
+
+## Getting started
+
+1. Copy the environment file and fill in real values:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Seed the Super Admin (idempotent — safe to re-run):
+
+   ```bash
+   npm run seed:super-admin
+   ```
+
+4. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+## Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `NODE_ENV` | `development` \| `production` |
+| `PORT` | Port the server listens on |
+| `MONGO_URI` | MongoDB connection string |
+| `JWT_SECRET` | Secret used to sign auth JWTs — keep private, use a long random value |
+| `JWT_EXPIRES_IN` | JWT lifetime (default `7d`) |
+| `SUPER_ADMIN_NAME` | Used only by `npm run seed:super-admin` |
+| `SUPER_ADMIN_EMAIL` | Used only by `npm run seed:super-admin` |
+| `SUPER_ADMIN_PASSWORD` | Used only by `npm run seed:super-admin` |
+| `FRONTEND_URL` | Origin(s) allowed for CORS + cookies — comma-separated if more than one |
+
+### Avoiding a port clash with the frontend
+
+Both this backend and the Next.js frontend read a `PORT` env var. The frontend's `dev`/`start` scripts pin an explicit `-p 3000` for exactly this reason — without it, `next dev` would fall back to reading `PORT` from its environment, and if that ever gets set to `3001` (this backend's port, e.g. via a shared shell or a future orchestration script), the two servers would fight over the same port. Keep the frontend's explicit `-p` flag when changing its scripts, and keep this backend's `PORT` distinct from whatever port the frontend uses.
+
+Separately, `src/config/express.js` doesn't hard-fail if the frontend ends up on an unexpected port: in development (`NODE_ENV !== 'production'`), any `http://localhost:<port>` or `http://127.0.0.1:<port>` origin is allowed regardless of `FRONTEND_URL`. In production, only the origin(s) listed in `FRONTEND_URL` are allowed.
+
+## Phase 1: Authentication
+
+- Only the `SUPER_ADMIN` role is active; there is no public registration endpoint. Admin accounts are bootstrapped via `npm run seed:super-admin`, which reads `SUPER_ADMIN_NAME`/`SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD` and is a no-op if that email already exists.
+- Passwords are hashed with `bcryptjs` before being saved (`src/models/users.js`); the hash is never returned in API responses (`select: false` + a `toJSON` transform).
+- Sessions are stateless JWTs (`src/utils/jwt.js`), delivered via an `httpOnly`, `sameSite=lax` cookie (`secure` in production). There is no token in the JSON response body.
+- Inactive users (`isActive: false`) cannot log in, and existing sessions for since-deactivated users are rejected on every request.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/login` | none | `{ email, password }` → sets the session cookie, returns the safe user object |
+| `GET` | `/api/v1/auth/me` | required | Returns the current authenticated user |
+| `POST` | `/api/v1/auth/logout` | none | Clears the session cookie |
+
+### Reusable middleware
+
+- `src/middelwares/auth.js` — `authenticate`: verifies the JWT (cookie or `Authorization: Bearer`), loads the user, rejects if missing/expired/inactive.
+- `src/middelwares/roles.js` — `checkRole(...roles)`: generic role gate (SUPER_ADMIN always passes); ready to protect future RBAC-scoped routes.
+
+## Phase 2: User Management
+
+- Centralized, RBAC-ready roles live in `src/utils/roles.js` (`ROLES`, `ROLE_VALUES`): `SUPER_ADMIN`, `PARK_ADMIN`, `MURABBI`, `MUAWIN`, `IT_TEAM`, `KHIDMAT_TEAM`. The `User` model's `role` field is an `enum` of these values (replacing the old unused `"Student"` default from before the role system existed).
+- Only `SUPER_ADMIN` can manage users — every `/users` route is guarded by `authenticate` + `checkRole(ROLES.SUPER_ADMIN)`.
+- Passwords: required (min 8 chars) on create; optional on update — omit/leave blank to keep the current password. Never returned in any response.
+- Deleting a user is a real (hard) delete, but guarded: a user cannot delete or deactivate their own account, and the last active `SUPER_ADMIN` cannot be deleted or deactivated (to prevent lockout).
+- `checkRole`'s permission-denied branch was corrected from `400 validationError` (with a raw string as the `errors` field) to `403 unauthorized` (with a proper `errors` array) — the intent was already 403-style "access denied," this just fixes the response shape to match `responseHandler`'s own contract. No other auth behavior changed.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/users` | SUPER_ADMIN | Create a user |
+| `GET` | `/api/v1/users` | SUPER_ADMIN | List users — supports `page`, `limit`, `search` (name/email), `role`, `status` (`active`\|`inactive`), `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/users/:id` | SUPER_ADMIN | Get a single user |
+| `PATCH` | `/api/v1/users/:id` | SUPER_ADMIN | Update name/email/role/password (all optional; partial update) |
+| `PATCH` | `/api/v1/users/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `DELETE` | `/api/v1/users/:id` | SUPER_ADMIN | Delete a user |
+
+## Phase 3: Cities & Parks
+
+- Hierarchy: a `City` (`src/models/city.js`) has many `Park`s (`src/models/park.js`); each Park references exactly one City via `city: ObjectId` (`ref: "City"`).
+- Only `SUPER_ADMIN` can manage or even view Cities/Parks — same `authenticate` + `checkRole(ROLES.SUPER_ADMIN)` guard as `/users`.
+- City names are unique (case-insensitive check + a DB-level unique index as a race-condition safety net, mirroring how `/users` handles duplicate emails). Park names only need to be unique **within their own city** (`{ city, name }` compound unique index) — two different cities can each have a "Central Park".
+- City list/detail responses include computed `parksCount` and `activeParksCount` (via a `Park.aggregate` grouped by city — see `attachParkCounts` in `src/controller/cities.js`), so the frontend never has to make a second request just to show a count.
+- Park list/detail responses have `city` populated to `{ _id, name, isActive }` (not just an id).
+- Deleting a City is blocked while it still has any Parks (`DELETE /cities/:id` → 400 with a clear message) — remove/reassign its parks first. This is the same "guard the hard delete with a business rule" pattern `/users` uses for the last Super Admin. (Phase 4 added the same guard to deleting a Park once Parks could have Groups — see below.)
+- Activating/deactivating a City does **not** cascade to its Parks — each entity's `isActive` is independent, same as `/users`.
+- `src/utils/text.js` — `escapeRegex`, extracted from `/users`' controller (was a private local function there) so Cities/Parks could reuse it for case-insensitive search/duplicate checks without duplicating the regex-escaping logic three times.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/cities` | SUPER_ADMIN | Create a city — `{ name, isActive? }` |
+| `GET` | `/api/v1/cities` | SUPER_ADMIN | List cities — `page`, `limit`, `search` (name), `status` (`active`\|`inactive`), `sortBy` (`name`\|`createdAt`\|`updatedAt`), `sortOrder` |
+| `GET` | `/api/v1/cities/:id` | SUPER_ADMIN | Get a single city (with park counts) |
+| `PATCH` | `/api/v1/cities/:id` | SUPER_ADMIN | Update `{ name }` |
+| `PATCH` | `/api/v1/cities/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `DELETE` | `/api/v1/cities/:id` | SUPER_ADMIN | Delete a city — blocked if it still has parks |
+| `POST` | `/api/v1/parks` | SUPER_ADMIN | Create a park — `{ name, city, isActive? }` |
+| `GET` | `/api/v1/parks` | SUPER_ADMIN | List parks — `page`, `limit`, `search` (name), `status`, `city` (filter to one city's parks), `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/parks/:id` | SUPER_ADMIN | Get a single park (with populated city) |
+| `PATCH` | `/api/v1/parks/:id` | SUPER_ADMIN | Update `{ name?, city? }` — reassigning `city` is allowed |
+| `PATCH` | `/api/v1/parks/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `DELETE` | `/api/v1/parks/:id` | SUPER_ADMIN | Delete a park — blocked if it still has groups |
+
+## Phase 4: Groups
+
+- Hierarchy extends one level: `City → Park → Group`. `src/models/group.js` — a Group references exactly one Park via `park: ObjectId` (`ref: "Park"`), same convention as Park→City. Group names are unique **within their own park** (`{ park, name }` compound unique index).
+- Same `authenticate` + `checkRole(ROLES.SUPER_ADMIN)` guard as `/cities` and `/parks`.
+- Creating a Group validates the Park both **exists and is active** — `POST /groups` with an inactive park's id returns `400 "Cannot add a group to an inactive park."` (Cities/Parks had no such active-parent check; this is new in Phase 4 per the brief.) A Group's `park` is immutable after creation (no reassignment endpoint) since it's always created from within that park's own detail page.
+- `parks.js` gained `groupsCount`/`activeGroupsCount` on every Park response (create/get/list/update/status), computed the same way `parksCount` is computed on City — a `Group.aggregate` grouped by park (`attachGroupCounts`). `DELETE /parks/:id` is now blocked while the park still has Groups, mirroring the City→Park delete guard.
+- `Group.description` is optional (defaults to `""`), max 500 characters.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/groups` | SUPER_ADMIN | Create a group — `{ name, park, description?, isActive? }`; rejected if the park doesn't exist or is inactive |
+| `GET` | `/api/v1/groups` | SUPER_ADMIN | List groups — `page`, `limit`, `search` (name), `status`, `park` (filter to one park's groups), `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/groups/:id` | SUPER_ADMIN | Get a single group (with populated park) |
+| `PATCH` | `/api/v1/groups/:id` | SUPER_ADMIN | Update `{ name?, description? }` — park is not reassignable |
+| `PATCH` | `/api/v1/groups/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `DELETE` | `/api/v1/groups/:id` | SUPER_ADMIN | Delete a group |
+
+## Phase 5: Murabbi & Muawin Management
+
+- Extends the hierarchy to `City → Park → Group → Murabbi (+ Muawin)`, but **without** a new user type: Murabbi/Muawin are ordinary `User` documents with `role: MURABBI`/`MUAWIN` (from `/users`, Phase 2). This phase only adds *assignment* records — no duplicate accounts, no separate auth.
+- Two new "assignment event" collections instead of a foreign key directly on `Group`/`User`: `src/models/groupMurabbi.js` (`group`, `murabbi`, `isActive`, `assignedAt`, `removedAt`) and `src/models/murabbiMuawin.js` (`murabbi`, `muawin`, `group`, `isActive`, `assignedAt`, `removedAt`). Changing or removing an assignment never mutates a row in place — the old row is deactivated (`isActive: false`, `removedAt: Date`) and a new one is inserted. This gives a free, queryable history/audit trail (every past Murabbi/Muawin a group ever had) without a separate audit-log table, satisfying the "keep it flexible for future audit logging" requirement without building unused features now.
+- All logic lives in `src/controller/groupTeam.js`; `getGroupTeam(groupId)` (the shared read path) returns the group's current active Murabbi (or `null`) and their active Muawin list, and is merged into `GET /groups/:id`'s response so the frontend gets a group's full team in one request.
+- Validation, in order, for every assign call: target exists → user exists → user has the correct role → user `isActive` → not a no-op duplicate. `assignMuawin` additionally requires an active Murabbi on the group first (`400 "Assign a Murabbi to this group before adding Muawin."`).
+- A Murabbi may lead more than one Group at once (not restricted by the brief). A Muawin may only have **one active assignment globally** — assigning an already-assigned Muawin elsewhere automatically deactivates their prior assignment and creates the new one (`existingElsewhere` in `assignMuawin`), so "assign" doubles as "reassign" without a separate endpoint; the response message reflects which happened (`"Muawin reassigned successfully."` vs `"Muawin assigned successfully."`).
+- Replacing or removing a group's Murabbi **cascades**: their `MurabbiMuawin` rows for that group are deactivated at the same time as the `GroupMurabbi` row (`MurabbiMuawin.updateMany({ group, murabbi, isActive: true }, { isActive: false, removedAt })` in both `assignMurabbi` and `removeMurabbi`). Without this, a stale "active" Muawin assignment would resurface if the same Murabbi were ever reassigned back to that group — found and fixed during Phase 5 browser testing.
+- Same `authenticate` + `checkRole(ROLES.SUPER_ADMIN)` guard as `/cities`, `/parks`, `/groups`.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `PUT` | `/api/v1/groups/:groupId/murabbi` | SUPER_ADMIN | Assign or replace the group's Murabbi — `{ userId }`; rejects wrong role, inactive user, or a no-op duplicate |
+| `DELETE` | `/api/v1/groups/:groupId/murabbi` | SUPER_ADMIN | Remove the group's Murabbi (cascades: deactivates their Muawin assignments for this group) |
+| `POST` | `/api/v1/groups/:groupId/muawin` | SUPER_ADMIN | Assign a Muawin to the group's current Murabbi — `{ userId }`; requires an active Murabbi first; moves the user if already assigned elsewhere |
+| `DELETE` | `/api/v1/groups/:groupId/muawin/:userId` | SUPER_ADMIN | Remove one Muawin from the group |
+
+## Phase 6: Atfal / Students Management
+
+- Extends the hierarchy one level further: `City → Park → Group → Atfal`. Unlike Murabbi/Muawin, a Student is **not** a `User` — `src/models/student.js` is a standalone collection with its own fields (`name`, `fatherName`, `dateOfBirth`, `gender`, `contactNumber`, `address`, `group`, `isActive`), since students don't log in and have no role/auth concept. A Student references exactly one Group via `group: ObjectId` (`ref: "Group"`), the same convention as Group→Park.
+- `src/utils/gender.js` — a `GENDER`/`GENDER_VALUES` enum (`MALE`/`FEMALE`), mirroring the shape of `utils/roles.js`.
+- **Soft delete**: unlike City/Park/Group (which hard-delete), a Student carries `isDeleted`/`deletedAt` fields. `DELETE /students/:id` sets `isDeleted: true` (and `isActive: false`) instead of removing the document — students are very likely to be referenced by future Attendance/Classes phases, so a hard delete would orphan that history before it's even built. Every read path (`listStudents`, `getStudent`, and the duplicate/lookup queries inside `updateStudent`/`moveStudent`) filters `isDeleted: { $ne: true }`, so a soft-deleted student behaves as fully gone from the API's perspective.
+- **Move vs. update are separate endpoints**: `PATCH /students/:id` updates the student's own fields (name, father's name, DOB, gender, contact, address) but never touches `group`; moving to a different group is `PATCH /students/:id/move` — `{ group }` — its own endpoint with its own validation (target group exists, is active, and isn't the student's current group). This mirrors how Park's city-reassignment and Group's fixed-park design were each a deliberate per-entity choice rather than a blanket rule; here, splitting move out lets the frontend offer a dedicated "Move to another group" action distinct from "Edit," matching the brief.
+- Creating or moving a student validates the target Group both **exists and is active** (`400 "Cannot add a student to an inactive group."` / `"Cannot move a student to an inactive group."`), the same active-parent check Phase 4 introduced for Group→Park.
+- **Duplicate handling**: student names aren't unique on their own (real people share names), so the duplicate check is a compound match — same `group` + case-insensitive `name` + case-insensitive `fatherName` + exact `dateOfBirth` — meant to catch accidental double-entry, not to forbid two different children who happen to share a name. Checked on create, on update (only when one of those three fields actually changes), and on move (against the destination group).
+- `dateOfBirth` is validated server-side to be a real, parseable date that is not in the future; there's no minimum-age floor since that's a product policy question outside this phase's scope.
+- Same `authenticate` + `checkRole(ROLES.SUPER_ADMIN)` guard as `/cities`, `/parks`, `/groups`.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/students` | SUPER_ADMIN | Create a student — `{ name, fatherName, dateOfBirth, gender, contactNumber, address?, group, isActive? }`; rejected if the group doesn't exist, is inactive, or a duplicate is found |
+| `GET` | `/api/v1/students` | SUPER_ADMIN | List students — `page`, `limit`, `search` (name or father's name), `status`, `group` (filter to one group), `gender`, `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/students/:id` | SUPER_ADMIN | Get a single student (with populated group → park → city) |
+| `PATCH` | `/api/v1/students/:id` | SUPER_ADMIN | Update the student's own fields; group is not reassignable here |
+| `PATCH` | `/api/v1/students/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `PATCH` | `/api/v1/students/:id/move` | SUPER_ADMIN | Move the student to another group — `{ group }`; rejects a missing/inactive/unchanged target |
+| `DELETE` | `/api/v1/students/:id` | SUPER_ADMIN | Soft-delete a student (`isDeleted: true`) |

@@ -1,0 +1,71 @@
+import type { Gender } from "@/lib/gender";
+
+export type StudentGroupRef = {
+  _id: string;
+  name: string;
+  isActive: boolean;
+  park?: {
+    _id: string;
+    name: string;
+    city?: { _id: string; name: string };
+  };
+};
+
+export type Student = {
+  _id: string;
+  name: string;
+  fatherName: string;
+  dateOfBirth: string;
+  gender: Gender;
+  contactNumber: string;
+  address: string;
+  group: StudentGroupRef;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StudentsStatusFilter = "all" | "active" | "inactive";
+
+export type ListStudentsParams = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: StudentsStatusFilter;
+  group?: string;
+  gender?: Gender | "all";
+  sortBy?: "name" | "dateOfBirth" | "createdAt";
+  sortOrder?: "asc" | "desc";
+};
+
+export type PaginationMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+export type ListStudentsResponse = {
+  students: Student[];
+  pagination: PaginationMeta;
+};
+
+export type CreateStudentPayload = {
+  name: string;
+  fatherName: string;
+  dateOfBirth: string;
+  gender: Gender;
+  contactNumber: string;
+  address?: string;
+  group: string;
+  isActive?: boolean;
+};
+
+export type UpdateStudentPayload = {
+  name?: string;
+  fatherName?: string;
+  dateOfBirth?: string;
+  gender?: Gender;
+  contactNumber?: string;
+  address?: string;
+};
