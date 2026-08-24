@@ -9,6 +9,7 @@ import {
   Baby,
   Building2,
   CalendarCheck,
+  CalendarDays,
   ChevronsUpDown,
   FolderKanban,
   GraduationCap,
@@ -79,6 +80,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: "/dashboard/cities", label: "Cities", icon: Building2 },
       { href: "/dashboard/parks", label: "Parks", icon: Trees },
       { href: "/dashboard/groups", label: "Groups", icon: FolderKanban },
+      { href: "/dashboard/classes", label: "Classes", icon: CalendarDays },
       { href: "/dashboard/teams", label: "Teams", icon: UsersRound },
     ],
   },
@@ -100,7 +102,13 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-const IMPLEMENTED_HREFS = new Set(["/dashboard", "/dashboard/users", "/dashboard/cities", "/dashboard/atfal"]);
+const IMPLEMENTED_HREFS = new Set([
+  "/dashboard",
+  "/dashboard/users",
+  "/dashboard/cities",
+  "/dashboard/atfal",
+  "/dashboard/classes",
+]);
 
 function isNavItemActive(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === "/dashboard";

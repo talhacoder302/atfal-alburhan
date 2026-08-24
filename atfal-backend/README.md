@@ -175,3 +175,34 @@ Separately, `src/config/express.js` doesn't hard-fail if the frontend ends up on
 | `PATCH` | `/api/v1/students/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
 | `PATCH` | `/api/v1/students/:id/move` | SUPER_ADMIN | Move the student to another group — `{ group }`; rejects a missing/inactive/unchanged target |
 | `DELETE` | `/api/v1/students/:id` | SUPER_ADMIN | Soft-delete a student (`isDeleted: true`) |
+
+## Phase 7: Class Management
+
+- Extends the hierarchy: `City → Park → { Groups, Classes }`, with `Class → Class Dates` below that. `src/models/class.js` is the recurring Class **definition** (`name`, `park`, `startTime`, `endTime`, `description`, `isActive`); `src/models/classDate.js` is a separate collection of its actual scheduled occurrences (`class`, `date`), one row per session. Attendance is explicitly **not** built in this phase.
+- **A Class belongs to a Park, not a Group** (see the second revision note below) — one Park can have many Groups and, independently, many Classes; every Group in that Park shares the same Classes. This is *not* a join table or a per-Group copy: `Class.park` is a single direct reference, so "shared by all Groups in the Park" falls out naturally rather than being modeled as a relationship of its own. Future Attendance will resolve "which Atfal are eligible for this Class session" by taking the Class's Park, finding all Groups in that Park, and collecting their Atfal — never by a Class-to-Group link.
+- **Revision history** (two corrections applied in sequence during this phase, both already reflected in the model/controller as shown):
+  1. An earlier version gave Class a `scheduleType` enum (`SATURDAY_SUNDAY` / `SUNDAY_ONLY`) and a free-text `location` field. Both were removed — Attendance needs real calendar dates, not an inferred weekly pattern, and location must never be freely editable. `src/utils/schedule.js` was deleted; `src/utils/time.js` keeps just the `TIME_FORMAT_REGEX` that survived.
+  2. Class then referenced `group` (an individual Group), which was **wrong** — it made the same recurring class need to be recreated once per Group and gave every Group in a Park its own disconnected copy. `Class.group` was replaced with `Class.park`. `src/scripts/migrateClassesGroupToPark.js` (run once via `npm run migrate:classes-park`) converts any existing Group-owned Class to Park ownership by looking up `group.park`, using raw collection access so it works regardless of which shape the Mongoose model currently expects; it is idempotent (only touches documents with `group` set and no `park` yet) and never creates a new Class document, so re-running it is safe and no data is duplicated.
+- **Location is derived, never stored.** There is no `location` field on Class at all — `GET`/`LIST` responses populate `park → city` directly (one level shallower than the old `group → park → city` chain), and the frontend reads the Park's name. A `location` key in the payload is silently ignored.
+- **Class and its dates are kept as separate collections on purpose** (per explicit instruction), rather than storing an array of dates on Class or duplicating the Class per date. `ClassDate` has a compound unique index on `{class, date}`, so the same calendar date can't be scheduled twice for one Class; adding N dates never creates additional Class documents. This is also the shape future Attendance will key off: `Park's Class + one ClassDate → all Atfal in the Park's Groups → present/absent/leave`.
+- `src/controller/classDates.js` mirrors the `groupTeam.js` pattern — a shared `getClassDates(classId)` helper (sorted ascending) that both `GET /classes/:id` and the dates endpoints reuse, plus `addClassDate`/`removeClassDate` handlers. A date is validated as a real parseable date (no "must be in the future" restriction — past dates are valid and expected).
+- `startTime`/`endTime` are still stored as plain `"HH:mm"` strings — a Class only has a time-of-day, not a date of its own; each ClassDate supplies the date, the time always comes from the Class.
+- Creating a Class validates the target Park both **exists and is active**, the same active-parent check used elsewhere. The Park reference is immutable after creation.
+- **Duplicate handling**: a case-insensitive `{park, name}` uniqueness check on Class (was `{group, name}` before the correction), plus `{class, date}` uniqueness on ClassDate.
+- **Soft delete**: Class still soft-deletes (`isDeleted`/`deletedAt`/`isActive:false`) so future Attendance can keep referencing a Class by id even after it's retired. ClassDate rows are hard-deleted on "Remove date" — there's no Attendance yet to orphan.
+- `listClasses`/`getClass` attach a `datesCount` (a single grouped aggregate query for lists, the real `dates.length` for a single class).
+- `listClasses` supports `park` and `city` filters, most-specific-wins — no `group` filter exists any more, since Class has no Group relationship.
+- Same `authenticate` + `checkRole(ROLES.SUPER_ADMIN)` guard as `/cities`, `/parks`, `/groups`, `/students`, extended to the dates endpoints.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/classes` | SUPER_ADMIN | Create a class — `{ name, park, startTime, endTime, description?, isActive? }`; rejected if the park doesn't exist, is inactive, the time range is invalid, or a duplicate is found |
+| `GET` | `/api/v1/classes` | SUPER_ADMIN | List classes (with `datesCount`) — `page`, `limit`, `search` (name), `status`, `park` \| `city` (most-specific wins), `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/classes/:id` | SUPER_ADMIN | Get a single class (with populated park → city, plus its full `dates` array and `datesCount`) |
+| `PATCH` | `/api/v1/classes/:id` | SUPER_ADMIN | Update the class's own fields; park is not reassignable, location is not settable |
+| `PATCH` | `/api/v1/classes/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
+| `DELETE` | `/api/v1/classes/:id` | SUPER_ADMIN | Soft-delete a class (`isDeleted: true`) |
+| `POST` | `/api/v1/classes/:classId/dates` | SUPER_ADMIN | Add a scheduled date — `{ date }`; rejects an invalid date or a duplicate for this class |
+| `DELETE` | `/api/v1/classes/:classId/dates/:dateId` | SUPER_ADMIN | Remove one scheduled date |

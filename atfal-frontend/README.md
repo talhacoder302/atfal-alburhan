@@ -119,6 +119,27 @@ The dashboard uses a small custom token set on top of shadcn's defaults, defined
 - `src/components/groups/group-detail-view.tsx` gained a third card (Atfal) with its own compact search/status-filter/pagination scoped to `group: groupId` — same data-fetching shape as the standalone page but rendered as a condensed in-card list instead of a full table, to fit alongside the Murabbi/Muawin cards on one page. Murabbi/Muawin state and handlers were left untouched; the new Atfal state/handlers were added alongside them.
 - `src/app/dashboard/atfal/page.tsx` — thin server component wrapper, same pattern as `cities/page.tsx`.
 
+## Phase 7: Class Management
+
+- Extends the hierarchy: `City → Park → { Groups, Classes }`, with `Class → Class Dates` below that. Classes are managed two ways: a standalone `/dashboard/classes` page and a nested "Classes" section on the **Park** detail page (`park-detail-view.tsx`), which now shows Park info, then Groups, then Classes, in that order. The Group detail page has **no** Classes section — it shows only Murabbi, Muawin, and Atfal. The sidebar's "Classes" item lives in the Programs section, unlocked via `IMPLEMENTED_HREFS`.
+- **Revision history** (two corrections applied in sequence, both already reflected in the code as shown):
+  1. An earlier version had a "Class Days" two-option `Select` (`lib/schedule.ts`, since deleted) and a free-text Location field. Both were removed — a Class now has real scheduled dates instead of an inferred weekly pattern, and Location is never user-entered.
+  2. Classes were then created from inside a **Group's** detail page with a `groupId` prop and a Park→Group cascade picker on the standalone page — which was **wrong**: it meant the same recurring class had to be recreated once per Group. `ClassFormDialog` was rewritten to take a `parkId` prop instead of `groupId`, and the standalone page's create flow lost its Group-picker step entirely (`GroupPickerDialog` is no longer imported here at all) — creating a class now only ever asks for a Park, nothing below it.
+- **Location is a disabled, read-only `Input`** showing whichever Park is currently known: `activeClass.park.name` in edit mode, the fixed park's name (fetched via `usePark(parkId)`) when created from a Park's page, or the selected Park when created from the standalone page. There is no path through the form where a location string can be typed or submitted; the backend ignores a `location` key in the payload entirely.
+- **Start/end time default to `"06:00"`/`"07:00"`**, remaining plain, editable `<Input type="time">` fields.
+- **Creating a Class no longer closes the dialog** — `ClassFormDialog` tracks an internal `createdClass` state; on success the dialog stays open, flips into the same "edit + manage dates" view used for an existing class, and the Park field / "Active on creation" switch disappear, letting the admin add scheduled dates immediately.
+- `src/components/classes/class-dates-section.tsx` is unaffected by the Park-ownership change — it only ever needed a `classId`, never a Group or Park.
+- `src/components/classes/classes-view.tsx`'s filter bar dropped its Group level — it's now City → Park (two levels, each narrowing the next) plus Status, since Class has no Group relationship to filter by any more. The table's "Group" column was replaced with "Park".
+- There is still no "Delete"/"Remove" action anywhere in the Classes UI.
+
+### Key files
+
+- `src/types/class.ts` — `Class.group` (a `ClassGroupRef`) was replaced with `Class.park` (a `ClassParkRef = { _id, name, isActive, city? }`), one level shallower than the old `group.park.city` chain. `ListClassesParams`/`CreateClassPayload` lost `group`, keeping only `park`.
+- `src/components/classes/class-form-dialog.tsx` — rewritten: no `GroupPickerDialog`, no `selectedGroup`/`groupError` state; a plain `Select` (sourced from `useParksList`) is the only picker needed, shown only when neither editing nor a fixed `parkId` is given.
+- `src/components/groups/group-detail-view.tsx` — the entire Classes card (state, handlers, JSX, dialogs) was removed; Murabbi/Muawin/Atfal state and handlers were left untouched.
+- `src/components/parks/park-detail-view.tsx` gained the Classes card that used to live on Group detail — same compact search/status-filter/pagination shape as the Atfal-in-Group card, scoped to `park: parkId` instead of `group: groupId`.
+- `src/app/dashboard/classes/page.tsx` — unchanged, thin server component wrapper.
+
 ## Learn more
 
 - [Next.js Documentation](https://nextjs.org/docs)
