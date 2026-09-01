@@ -1,0 +1,9 @@
+const ATTENDANCE_STATUS = Object.freeze({
+    PRESENT: "PRESENT",
+    ABSENT: "ABSENT",
+    LEAVE: "LEAVE",
+});
+
+const ATTENDANCE_STATUS_VALUES = Object.values(ATTENDANCE_STATUS);
+
+module.exports = { ATTENDANCE_STATUS, ATTENDANCE_STATUS_VALUES };

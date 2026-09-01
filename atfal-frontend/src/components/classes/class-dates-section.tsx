@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, Loader2, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, CalendarPlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -98,6 +99,7 @@ export function ClassDatesSection({ classId }: { classId: string }) {
               {upcoming.map((d) => (
                 <DateRow
                   key={d._id}
+                  dateId={d._id}
                   dateValue={d.date}
                   onRemove={() => handleRemove(d._id)}
                   disabled={removeMutation.isPending}
@@ -113,6 +115,7 @@ export function ClassDatesSection({ classId }: { classId: string }) {
               {past.map((d) => (
                 <DateRow
                   key={d._id}
+                  dateId={d._id}
                   dateValue={d.date}
                   past
                   onRemove={() => handleRemove(d._id)}
@@ -129,31 +132,42 @@ export function ClassDatesSection({ classId }: { classId: string }) {
 
 function DateRow({
   dateValue,
+  dateId,
   onRemove,
   disabled,
   past,
 }: {
   dateValue: string;
+  dateId: string;
   onRemove: () => void;
   disabled?: boolean;
   past?: boolean;
 }) {
   return (
     <div
-      className={`flex items-center justify-between rounded-md border bg-background px-2.5 py-1.5 text-sm ${
+      className={`flex items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-sm ${
         past ? "opacity-60" : ""
       }`}
     >
       <span>{formatDate(dateValue)}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={disabled}
-        className="text-muted-foreground hover:text-destructive disabled:opacity-50"
-        aria-label="Remove date"
-      >
-        <X className="size-3.5" />
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link
+          href={`/dashboard/attendance/sessions/${dateId}`}
+          className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+        >
+          <CalendarCheck className="size-3.5" />
+          Take attendance
+        </Link>
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={disabled}
+          className="text-muted-foreground hover:text-destructive disabled:opacity-50"
+          aria-label="Remove date"
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

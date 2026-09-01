@@ -108,6 +108,7 @@ const IMPLEMENTED_HREFS = new Set([
   "/dashboard/cities",
   "/dashboard/atfal",
   "/dashboard/classes",
+  "/dashboard/attendance",
 ]);
 
 function isNavItemActive(pathname: string, href: string) {
