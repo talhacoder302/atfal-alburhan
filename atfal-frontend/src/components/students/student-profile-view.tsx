@@ -3,45 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Baby,
-  CalendarCheck,
-  CalendarDays,
-  CheckCircle2,
-  Loader2,
-  UserMinus,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, Loader2, Move, Pencil, ShieldCheck as ShieldCheckIcon, ShieldOff } from "lucide-react";
+import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { DateRangeFilter } from "@/components/analytics/date-range-filter";
-import { StatCard } from "@/components/dashboard/stat-card";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusIndicator } from "@/components/users/status-indicator";
+import { ChangeGroupDialog } from "@/components/students/change-group-dialog";
+import { StudentFormDialog } from "@/components/students/student-form-dialog";
+import { ActivitiesTab } from "@/components/students/profile/activities-tab";
+import { AttendanceTab } from "@/components/students/profile/attendance-tab";
+import { GroupHistoryTab } from "@/components/students/profile/group-history-tab";
+import { OverviewTab } from "@/components/students/profile/overview-tab";
 import { useCurrentUser } from "@/hooks/use-auth";
-import { useStudentAnalytics } from "@/hooks/use-analytics";
-import { ATTENDANCE_STATUS_BADGE_STYLES, ATTENDANCE_STATUS_LABELS } from "@/lib/attendance";
+import { useSetStudentStatus } from "@/hooks/use-students";
+import { useStudentProfile } from "@/hooks/use-student-profile";
+import { ApiError } from "@/lib/api-client";
 import { getInitials } from "@/lib/utils";
-import type { AnalyticsDateRangeParams } from "@/types/analytics";
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 export function StudentProfileView({ studentId }: { studentId: string }) {
   const router = useRouter();
@@ -55,8 +35,31 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
 
   const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
-  const [range, setRange] = useState<AnalyticsDateRangeParams>({});
-  const { data, isLoading, isError } = useStudentAnalytics(isSuperAdmin ? studentId : undefined, range);
+  const { data, isLoading, isError } = useStudentProfile(isSuperAdmin ? studentId : undefined);
+  const setStatusMutation = useSetStudentStatus();
+
+  const [editing, setEditing] = useState(false);
+  const [changingGroup, setChangingGroup] = useState(false);
+
+  const handleToggleStatus = () => {
+    if (!data) return;
+    const nextActive = !data.student.isActive;
+    setStatusMutation.mutate(
+      { id: studentId, isActive: nextActive },
+      {
+        onSuccess: () => toast.success(`Student ${nextActive ? "activated" : "deactivated"} successfully.`),
+        onError: (error) => {
+          const message =
+            error instanceof ApiError
+              ? error.errors?.length
+                ? error.errors.join(" ")
+                : error.message
+              : "Something went wrong. Please try again.";
+          toast.error(message);
+        },
+      }
+    );
+  };
 
   if (!isSuperAdmin) {
     return null;
@@ -84,7 +87,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
     );
   }
 
-  const { student, summary, history } = data;
+  const { student } = data;
   const park = student.group.park;
 
   return (
@@ -119,77 +122,56 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             </p>
           </div>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-base font-semibold tracking-tight">Attendance</h2>
-        <DateRangeFilter onChange={setRange} />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard
-          label="Attendance %"
-          value={`${summary.percentage}%`}
-          hint={`${summary.totalSessions} sessions`}
-          icon={CalendarCheck}
-        />
-        <StatCard label="Total sessions" value={summary.totalSessions} icon={CalendarDays} />
-        <StatCard label="Present" value={summary.present} icon={CheckCircle2} />
-        <StatCard label="Absent" value={summary.absent} icon={XCircle} />
-        <StatCard label="Leave" value={summary.leave} icon={UserMinus} />
-      </div>
-
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b px-5 py-4">
-          <h3 className="text-sm font-semibold">Attendance history</h3>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil className="size-3.5" />
+            Edit
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setChangingGroup(true)}>
+            <Move className="size-3.5" />
+            Change group
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={setStatusMutation.isPending}
+            onClick={handleToggleStatus}
+          >
+            {student.isActive ? <ShieldOff className="size-3.5" /> : <ShieldCheckIcon className="size-3.5" />}
+            {student.isActive ? "Deactivate" : "Activate"}
+          </Button>
         </div>
-        {history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-            <Baby className="size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">No attendance recorded in this range yet.</p>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Date
-                </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Class
-                </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Park
-                </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Status
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {history.map((item) => (
-                <TableRow key={item.classDateId}>
-                  <TableCell className="text-sm">{formatDate(item.date)}</TableCell>
-                  <TableCell className="text-sm">
-                    <Link
-                      href={`/dashboard/attendance/sessions/${item.classDateId}`}
-                      className="font-medium hover:text-brand hover:underline"
-                    >
-                      {item.class.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{item.park?.name ?? "—"}</TableCell>
-                  <TableCell>
-                    <Badge className={ATTENDANCE_STATUS_BADGE_STYLES[item.status]}>
-                      {ATTENDANCE_STATUS_LABELS[item.status]}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
       </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="attendance">Attendance</TabsTrigger>
+          <TabsTrigger value="activities">Activities</TabsTrigger>
+          <TabsTrigger value="group-history">Group History</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-4">
+          <OverviewTab studentId={studentId} />
+        </TabsContent>
+        <TabsContent value="attendance" className="mt-4">
+          <AttendanceTab studentId={studentId} />
+        </TabsContent>
+        <TabsContent value="activities" className="mt-4">
+          <ActivitiesTab studentId={studentId} />
+        </TabsContent>
+        <TabsContent value="group-history" className="mt-4">
+          <GroupHistoryTab studentId={studentId} />
+        </TabsContent>
+      </Tabs>
+
+      <StudentFormDialog open={editing} onOpenChange={setEditing} student={student} />
+      <ChangeGroupDialog
+        open={changingGroup}
+        onOpenChange={setChangingGroup}
+        studentId={studentId}
+        studentName={student.name}
+        currentGroup={student.group}
+      />
     </div>
   );
 }

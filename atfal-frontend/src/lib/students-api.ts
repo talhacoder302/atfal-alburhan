@@ -14,6 +14,7 @@ function buildQuery(params: ListStudentsParams): string {
   if (params.search) searchParams.set("search", params.search);
   if (params.status && params.status !== "all") searchParams.set("status", params.status);
   if (params.group) searchParams.set("group", params.group);
+  else if (params.park) searchParams.set("park", params.park);
   if (params.gender && params.gender !== "all") searchParams.set("gender", params.gender);
   if (params.sortBy) searchParams.set("sortBy", params.sortBy);
   if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);

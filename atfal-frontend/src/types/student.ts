@@ -33,6 +33,7 @@ export type ListStudentsParams = {
   search?: string;
   status?: StudentsStatusFilter;
   group?: string;
+  park?: string;
   gender?: Gender | "all";
   sortBy?: "name" | "dateOfBirth" | "createdAt";
   sortOrder?: "asc" | "desc";

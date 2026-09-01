@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Baby,
-  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -54,8 +53,10 @@ import { MoveStudentDialog } from "@/components/students/move-student-dialog";
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useCitiesList } from "@/hooks/use-cities";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGroupsList } from "@/hooks/use-groups";
+import { useParksList } from "@/hooks/use-parks";
 import { useSetStudentStatus, useStudentsList } from "@/hooks/use-students";
 import { ApiError } from "@/lib/api-client";
 import { GENDER_LABELS } from "@/lib/gender";
@@ -78,6 +79,8 @@ export function StudentsView() {
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
+  const [cityFilter, setCityFilter] = useState<string>("all");
+  const [parkFilter, setParkFilter] = useState<string>("all");
   const [groupFilter, setGroupFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<StudentsStatusFilter>("all");
 
@@ -91,7 +94,25 @@ export function StudentsView() {
 
   const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
-  const { data: groupsData } = useGroupsList({ limit: 100, sortBy: "name", sortOrder: "asc" });
+  const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
+  const cities = citiesData?.cities ?? [];
+
+  const { data: parksData } = useParksList({
+    limit: 100,
+    sortBy: "name",
+    sortOrder: "asc",
+    city: cityFilter !== "all" ? cityFilter : undefined,
+  });
+  const parks = parksData?.parks ?? [];
+
+  // Scoping the group dropdown to the selected Park keeps it from ever
+  // listing every group across the whole program at once.
+  const { data: groupsData } = useGroupsList({
+    limit: 100,
+    sortBy: "name",
+    sortOrder: "asc",
+    park: parkFilter !== "all" ? parkFilter : undefined,
+  });
   const groups = groupsData?.groups ?? [];
 
   const { data, isLoading, isFetching, isError, refetch } = useStudentsList({
@@ -99,6 +120,7 @@ export function StudentsView() {
     limit: PAGE_SIZE,
     search: debouncedSearch || undefined,
     group: groupFilter !== "all" ? groupFilter : undefined,
+    park: groupFilter === "all" && parkFilter !== "all" ? parkFilter : undefined,
     status: statusFilter,
     sortBy: "name",
     sortOrder: "asc",
@@ -113,12 +135,32 @@ export function StudentsView() {
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
   const [movingStudent, setMovingStudent] = useState<Student | null>(null);
 
-  const hasActiveFilters = Boolean(debouncedSearch) || groupFilter !== "all" || statusFilter !== "all";
+  const hasActiveFilters =
+    Boolean(debouncedSearch) ||
+    cityFilter !== "all" ||
+    parkFilter !== "all" ||
+    groupFilter !== "all" ||
+    statusFilter !== "all";
 
   const clearFilters = () => {
     setSearchInput("");
+    setCityFilter("all");
+    setParkFilter("all");
     setGroupFilter("all");
     setStatusFilter("all");
+    setPage(1);
+  };
+
+  const handleCityChange = (value: string | null) => {
+    setCityFilter(value ?? "all");
+    setParkFilter("all");
+    setGroupFilter("all");
+    setPage(1);
+  };
+
+  const handleParkChange = (value: string | null) => {
+    setParkFilter(value ?? "all");
+    setGroupFilter("all");
     setPage(1);
   };
 
@@ -181,6 +223,48 @@ export function StudentsView() {
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
+        <Select value={cityFilter} onValueChange={handleCityChange}>
+          <SelectTrigger className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-32">
+            <SelectValue placeholder="All cities">
+              {(value: string | null) => {
+                const match = cities.find((c) => c._id === value);
+                return match ? match.name : "All cities";
+              }}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All cities</SelectItem>
+            {cities.map((c) => (
+              <SelectItem key={c._id} value={c._id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Separator orientation="vertical" className="hidden h-6 sm:block" />
+
+        <Select value={parkFilter} onValueChange={handleParkChange}>
+          <SelectTrigger className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-36">
+            <SelectValue placeholder="All parks">
+              {(value: string | null) => {
+                const match = parks.find((p) => p._id === value);
+                return match ? match.name : "All parks";
+              }}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All parks</SelectItem>
+            {parks.map((p) => (
+              <SelectItem key={p._id} value={p._id}>
+                {cityFilter === "all" ? `${p.city.name} / ${p.name}` : p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Separator orientation="vertical" className="hidden h-6 sm:block" />
+
         <Select
           value={groupFilter}
           onValueChange={(value) => {
@@ -190,7 +274,7 @@ export function StudentsView() {
         >
           <SelectTrigger
             id="group-filter"
-            className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-44"
+            className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-40"
           >
             <SelectValue placeholder="All groups">
               {(value: string | null) => {
@@ -203,7 +287,7 @@ export function StudentsView() {
             <SelectItem value="all">All groups</SelectItem>
             {groups.map((g) => (
               <SelectItem key={g._id} value={g._id}>
-                {g.park.name} / {g.name}
+                {parkFilter === "all" ? `${g.park.name} / ${g.name}` : g.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -353,7 +437,10 @@ export function StudentsView() {
                 students.map((student) => (
                   <TableRow key={student._id} className="group">
                     <TableCell className="py-3">
-                      <div className="flex items-center gap-3">
+                      <Link
+                        href={`/dashboard/atfal/${student._id}`}
+                        className="flex items-center gap-3 hover:opacity-80"
+                      >
                         <Avatar className="size-9">
                           <AvatarFallback className="bg-muted font-medium text-muted-foreground">
                             {getInitials(student.name)}
@@ -365,7 +452,7 @@ export function StudentsView() {
                             s/o {student.fatherName}
                           </p>
                         </div>
-                      </div>
+                      </Link>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm">
@@ -400,10 +487,6 @@ export function StudentsView() {
                           <DropdownMenuItem onClick={() => setViewingStudent(student)}>
                             <Eye className="size-4" />
                             View details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem render={<Link href={`/dashboard/atfal/${student._id}`} />}>
-                            <CalendarCheck className="size-4" />
-                            View attendance
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => setFormDialog({ open: true, student })}

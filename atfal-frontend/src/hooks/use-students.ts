@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { studentsApi } from "@/lib/students-api";
+import { STUDENT_PROFILE_QUERY_KEY } from "@/hooks/use-student-profile";
 import type { CreateStudentPayload, ListStudentsParams, UpdateStudentPayload } from "@/types/student";
 
 export const STUDENTS_QUERY_KEY = ["students"] as const;
@@ -27,6 +28,7 @@ export function useStudent(id: string | undefined) {
 // query space rather than trying to track which group-scoped lists changed.
 function invalidateStudents(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: STUDENTS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: STUDENT_PROFILE_QUERY_KEY });
 }
 
 export function useCreateStudent() {

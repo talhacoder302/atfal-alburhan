@@ -3,6 +3,7 @@ const Group = require(`${__models}/group`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { GENDER_VALUES } = require(`${__utils}/gender`);
+const { recordMoveHistory } = require(`${__controller}/studentProfile`);
 
 const MIN_NAME_LENGTH = 2;
 const MIN_CONTACT_LENGTH = 7;
@@ -117,7 +118,7 @@ exports.listStudents = async (req, res) => {
     try {
         const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
-        const { search, status, group, gender, sortBy, sortOrder } = req.query;
+        const { search, status, group, park, gender, sortBy, sortOrder } = req.query;
 
         const filter = { isDeleted: { $ne: true } };
         if (search && typeof search === "string" && search.trim()) {
@@ -128,6 +129,9 @@ exports.listStudents = async (req, res) => {
         else if (status === "inactive") filter.isActive = false;
         if (group && typeof group === "string") {
             filter.group = group;
+        } else if (park && typeof park === "string") {
+            const groupIds = await Group.find({ park }).distinct("_id");
+            filter.group = { $in: groupIds };
         }
         if (gender && GENDER_VALUES.includes(gender)) {
             filter.gender = gender;
@@ -357,9 +361,13 @@ exports.moveStudent = async (req, res) => {
             );
         }
 
+        const previousGroupId = student.group;
         student.group = groupDoc._id;
         await student.save();
         await student.populate(GROUP_POPULATE);
+
+        const previousGroupDoc = await Group.findById(previousGroupId).select("park");
+        await recordMoveHistory(student, previousGroupDoc, groupDoc);
 
         return responseHandler.success(res, { student: student.toObject() }, "Student moved successfully.");
     } catch (error) {
