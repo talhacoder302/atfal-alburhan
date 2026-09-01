@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+import { ActivitiesView } from "@/components/activities/activities-view";
+
+export const metadata: Metadata = {
+  title: "Activities | Atfal Alburhan",
+};
+
+export default function ActivitiesPage() {
+  return <ActivitiesView />;
+}

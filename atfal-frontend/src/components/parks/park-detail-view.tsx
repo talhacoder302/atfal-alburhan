@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity as ActivityIcon,
   ArrowLeft,
   Baby,
   CalendarCheck,
@@ -24,6 +25,7 @@ import {
   Trash2,
   Trees,
   UserMinus,
+  Users as UsersIcon,
   X,
   XCircle,
 } from "lucide-react";
@@ -58,6 +60,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ActivityFormDialog } from "@/components/activities/activity-form-dialog";
 import { ClassFormDialog } from "@/components/classes/class-form-dialog";
 import { ClassViewDialog } from "@/components/classes/class-view-dialog";
 import { DeleteGroupDialog } from "@/components/groups/delete-group-dialog";
@@ -65,6 +68,7 @@ import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { ParkFormDialog } from "@/components/parks/park-form-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useActivitiesList } from "@/hooks/use-activities";
 import { useParkAnalytics } from "@/hooks/use-analytics";
 import { useClassesList, useSetClassStatus } from "@/hooks/use-classes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -72,6 +76,7 @@ import { useGroupsList, useSetGroupStatus } from "@/hooks/use-groups";
 import { usePark, useSetParkStatus } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
 import { formatTime } from "@/lib/utils";
+import type { ActivitiesStatusFilter } from "@/types/activity";
 import type { AnalyticsDateRangeParams } from "@/types/analytics";
 import type { Class, ClassesStatusFilter } from "@/types/class";
 import type { Group, GroupsStatusFilter } from "@/types/group";
@@ -227,6 +232,34 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
         },
       }
     );
+  };
+
+  const [activitiesPage, setActivitiesPage] = useState(1);
+  const [activitiesSearchInput, setActivitiesSearchInput] = useState("");
+  const [activitiesStatusFilter, setActivitiesStatusFilter] = useState<ActivitiesStatusFilter>("all");
+  const debouncedActivitiesSearch = useDebouncedValue(activitiesSearchInput, 350);
+
+  const {
+    data: activitiesData,
+    isLoading: isLoadingActivities,
+    isFetching: isFetchingActivities,
+  } = useActivitiesList({
+    page: activitiesPage,
+    limit: CLASSES_PAGE_SIZE,
+    search: debouncedActivitiesSearch || undefined,
+    status: activitiesStatusFilter,
+    park: parkId,
+    sortBy: "date",
+    sortOrder: "desc",
+  });
+
+  const [activityFormDialog, setActivityFormDialog] = useState(false);
+
+  const hasActiveActivityFilters = Boolean(debouncedActivitiesSearch) || activitiesStatusFilter !== "all";
+  const clearActivityFilters = () => {
+    setActivitiesSearchInput("");
+    setActivitiesStatusFilter("all");
+    setActivitiesPage(1);
   };
 
   if (!isSuperAdmin) {
@@ -805,6 +838,168 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
         )}
       </div>
 
+      <div className="rounded-xl border bg-card p-5 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight">
+              Activities{" "}
+              {activitiesData && (
+                <span className="font-normal text-muted-foreground">
+                  ({activitiesData.pagination.total})
+                </span>
+              )}
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              One-off activities and events held in {park.name}.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setActivityFormDialog(true)}>
+            <Plus className="size-4" />
+            Add activity
+          </Button>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2 rounded-lg border bg-muted/20 p-1.5 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by activity name"
+              className="h-8 border-0 bg-transparent pl-8 shadow-none focus-visible:ring-0"
+              value={activitiesSearchInput}
+              onChange={(e) => {
+                setActivitiesSearchInput(e.target.value);
+                setActivitiesPage(1);
+              }}
+            />
+          </div>
+          <Separator orientation="vertical" className="hidden h-6 sm:block" />
+          <Select
+            value={activitiesStatusFilter}
+            onValueChange={(value) => {
+              setActivitiesStatusFilter((value as ActivitiesStatusFilter) ?? "all");
+              setActivitiesPage(1);
+            }}
+          >
+            <SelectTrigger className="h-8 w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-32">
+              <SelectValue placeholder="All statuses">
+                {(value: string | null) =>
+                  value === "active" ? "Active" : value === "inactive" ? "Inactive" : "All statuses"
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+          {hasActiveActivityFilters && (
+            <>
+              <Separator orientation="vertical" className="hidden h-6 sm:block" />
+              <Button variant="ghost" size="sm" className="h-8" onClick={clearActivityFilters}>
+                <X className="size-3.5" />
+                Clear
+              </Button>
+            </>
+          )}
+        </div>
+
+        <div
+          className={`mt-3 overflow-hidden rounded-lg border transition-opacity ${
+            isFetchingActivities && !isLoadingActivities ? "opacity-60" : ""
+          }`}
+        >
+          {isLoadingActivities ? (
+            <div className="divide-y">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 p-3">
+                  <Skeleton className="size-9 shrink-0 rounded-lg" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-3 w-40" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (activitiesData?.activities.length ?? 0) === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <ActivityIcon className="size-6 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                {hasActiveActivityFilters ? "No matching activities." : "No activities in this park yet."}
+              </p>
+              {hasActiveActivityFilters && (
+                <Button variant="outline" size="sm" onClick={clearActivityFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y">
+              {activitiesData!.activities.map((activityItem) => (
+                <Link
+                  key={activityItem._id}
+                  href={`/dashboard/activities/${activityItem._id}`}
+                  className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-muted/40"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                      <ActivityIcon className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium leading-tight">{activityItem.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {formatDate(activityItem.date)} · {activityItem.participantCount ?? 0}{" "}
+                        {activityItem.participantCount === 1 ? "participant" : "participants"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:inline-flex">
+                      <UsersIcon className="size-3.5" />
+                      {activityItem.participantCount ?? 0}
+                    </span>
+                    <StatusIndicator active={activityItem.isActive} className="hidden sm:inline-flex" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {activitiesData && activitiesData.pagination.total > 0 && (
+          <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+            <span>
+              Showing {(activitiesData.pagination.page - 1) * activitiesData.pagination.limit + 1}–
+              {Math.min(activitiesData.pagination.page * activitiesData.pagination.limit, activitiesData.pagination.total)}{" "}
+              of {activitiesData.pagination.total}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={activitiesData.pagination.page <= 1 || isFetchingActivities}
+                onClick={() => setActivitiesPage((p) => Math.max(p - 1, 1))}
+              >
+                <ChevronLeft className="size-4" />
+                <span className="sr-only">Previous page</span>
+              </Button>
+              <span className="px-1">
+                Page {activitiesData.pagination.page} of {activitiesData.pagination.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={activitiesData.pagination.page >= activitiesData.pagination.totalPages || isFetchingActivities}
+                onClick={() => setActivitiesPage((p) => p + 1)}
+              >
+                <ChevronRight className="size-4" />
+                <span className="sr-only">Next page</span>
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
       <ParkFormDialog open={editingPark} onOpenChange={setEditingPark} park={park} />
       <GroupFormDialog
         open={groupFormDialog.open}
@@ -821,6 +1016,8 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
         parkId={parkId}
       />
       <ClassViewDialog classItem={viewingClass} onOpenChange={(open) => !open && setViewingClass(null)} />
+
+      <ActivityFormDialog open={activityFormDialog} onOpenChange={setActivityFormDialog} parkId={parkId} />
     </div>
   );
 }
