@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Baby,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -398,6 +400,10 @@ export function StudentsView() {
                           <DropdownMenuItem onClick={() => setViewingStudent(student)}>
                             <Eye className="size-4" />
                             View details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem render={<Link href={`/dashboard/atfal/${student._id}`} />}>
+                            <CalendarCheck className="size-4" />
+                            View attendance
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => setFormDialog({ open: true, student })}

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Baby,
+  CalendarCheck,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -23,13 +25,18 @@ import {
   UserPlus,
   Users as UsersIcon,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { DateRangeFilter } from "@/components/analytics/date-range-filter";
+import { AttendanceTrendChart } from "@/components/analytics/attendance-charts";
+import { StatCard } from "@/components/dashboard/stat-card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -55,6 +62,7 @@ import { StudentViewDialog } from "@/components/students/student-view-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { UserAvatar } from "@/components/users/user-avatar";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useGroupAnalytics } from "@/hooks/use-analytics";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   useAssignMuawin,
@@ -73,6 +81,7 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { getInitials } from "@/lib/utils";
 import type { User } from "@/types/auth";
+import type { AnalyticsDateRangeParams } from "@/types/analytics";
 import type { Student, StudentsStatusFilter } from "@/types/student";
 
 const STUDENTS_PAGE_SIZE = 5;
@@ -112,6 +121,12 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const [muawinPickerOpen, setMuawinPickerOpen] = useState(false);
   const [removingMurabbi, setRemovingMurabbi] = useState(false);
   const [removingMuawin, setRemovingMuawin] = useState<User | null>(null);
+
+  const [attendanceRange, setAttendanceRange] = useState<AnalyticsDateRangeParams>({});
+  const { data: groupAnalytics, isLoading: isLoadingAnalytics } = useGroupAnalytics(
+    isSuperAdmin ? groupId : undefined,
+    attendanceRange
+  );
 
   const [studentsPage, setStudentsPage] = useState(1);
   const [studentsSearchInput, setStudentsSearchInput] = useState("");
@@ -432,6 +447,45 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         )}
       </div>
 
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Attendance</CardTitle>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Based on this group&apos;s recorded attendance history.
+              </p>
+            </div>
+            <DateRangeFilter onChange={setAttendanceRange} />
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLoadingAnalytics || !groupAnalytics ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-[74px] rounded-xl" />
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <StatCard label="Total Atfal" value={groupAnalytics.totalAtfal} icon={Baby} />
+                <StatCard
+                  label="Attendance %"
+                  value={`${groupAnalytics.summary.percentage}%`}
+                  hint={`${groupAnalytics.summary.totalSessions} sessions`}
+                  icon={CalendarCheck}
+                />
+                <StatCard label="Present" value={groupAnalytics.summary.present} icon={CheckCircle2} />
+                <StatCard label="Absent" value={groupAnalytics.summary.absent} icon={XCircle} />
+                <StatCard label="Leave" value={groupAnalytics.summary.leave} icon={UserMinus} />
+              </div>
+              <AttendanceTrendChart data={groupAnalytics.trend} />
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="rounded-xl border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -570,6 +624,10 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                         <DropdownMenuItem onClick={() => setViewingStudent(student)}>
                           <Eye className="size-4" />
                           View details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem render={<Link href={`/dashboard/atfal/${student._id}`} />}>
+                          <CalendarCheck className="size-4" />
+                          View attendance
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => setStudentFormDialog({ open: true, student })}

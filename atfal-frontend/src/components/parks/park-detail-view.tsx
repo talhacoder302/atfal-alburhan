@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Baby,
+  CalendarCheck,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -20,12 +23,17 @@ import {
   ShieldOff,
   Trash2,
   Trees,
+  UserMinus,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateRangeFilter } from "@/components/analytics/date-range-filter";
+import { StatCard } from "@/components/dashboard/stat-card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,12 +65,14 @@ import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { ParkFormDialog } from "@/components/parks/park-form-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useParkAnalytics } from "@/hooks/use-analytics";
 import { useClassesList, useSetClassStatus } from "@/hooks/use-classes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGroupsList, useSetGroupStatus } from "@/hooks/use-groups";
 import { usePark, useSetParkStatus } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
 import { formatTime } from "@/lib/utils";
+import type { AnalyticsDateRangeParams } from "@/types/analytics";
 import type { Class, ClassesStatusFilter } from "@/types/class";
 import type { Group, GroupsStatusFilter } from "@/types/group";
 
@@ -94,6 +104,12 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
   );
   const setParkStatusMutation = useSetParkStatus();
   const [editingPark, setEditingPark] = useState(false);
+
+  const [attendanceRange, setAttendanceRange] = useState<AnalyticsDateRangeParams>({});
+  const { data: parkAnalytics, isLoading: isLoadingAnalytics } = useParkAnalytics(
+    isSuperAdmin ? parkId : undefined,
+    attendanceRange
+  );
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -287,6 +303,44 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
           </Button>
         </div>
       </div>
+
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Attendance</CardTitle>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Across every group and class in {park.name}.
+              </p>
+            </div>
+            <DateRangeFilter onChange={setAttendanceRange} />
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoadingAnalytics || !parkAnalytics ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-[74px] rounded-xl" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <StatCard label="Total groups" value={parkAnalytics.totalGroups} icon={FolderKanban} />
+              <StatCard label="Active Atfal" value={parkAnalytics.totalActiveAtfal} icon={Baby} />
+              <StatCard label="Total classes" value={parkAnalytics.totalClasses} icon={CalendarDays} />
+              <StatCard
+                label="Attendance %"
+                value={`${parkAnalytics.summary.percentage}%`}
+                hint={`${parkAnalytics.summary.totalSessions} sessions`}
+                icon={CalendarCheck}
+              />
+              <StatCard label="Present" value={parkAnalytics.summary.present} icon={CheckCircle2} />
+              <StatCard label="Absent" value={parkAnalytics.summary.absent} icon={XCircle} />
+              <StatCard label="Leave" value={parkAnalytics.summary.leave} icon={UserMinus} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

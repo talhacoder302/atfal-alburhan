@@ -8,6 +8,7 @@ const groupsController = require(`${__controller}/groups`);
 const studentsController = require(`${__controller}/students`);
 const classesController = require(`${__controller}/classes`);
 const attendanceController = require(`${__controller}/attendance`);
+const analyticsController = require(`${__controller}/analytics`);
 
 const router = express.Router();
 require(`${__routes}/user`)(router, userController);
@@ -19,5 +20,6 @@ require(`${__routes}/groups`)(router, groupsController);
 require(`${__routes}/students`)(router, studentsController);
 require(`${__routes}/classes`)(router, classesController);
 require(`${__routes}/attendance`)(router, attendanceController);
+require(`${__routes}/analytics`)(router, analyticsController);
 
 module.exports = router;
