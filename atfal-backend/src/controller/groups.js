@@ -3,6 +3,7 @@ const Park = require(`${__models}/park`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { getGroupTeam } = require(`${__controller}/groupTeam`);
+const { getAccessibleParkIds } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -91,8 +92,14 @@ exports.listGroups = async (req, res) => {
         }
         if (status === "active") filter.isActive = true;
         else if (status === "inactive") filter.isActive = false;
+        // Never let a caller-supplied `park` filter override their actual scope —
+        // intersect the two rather than trusting the query param outright.
+        const accessibleParkIds = await getAccessibleParkIds(req.scope);
         if (park && typeof park === "string") {
-            filter.park = park;
+            const withinScope = accessibleParkIds === null || accessibleParkIds.some((id) => id.toString() === park);
+            filter.park = withinScope ? park : { $in: [] };
+        } else if (accessibleParkIds !== null) {
+            filter.park = { $in: accessibleParkIds };
         }
 
         const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "name";

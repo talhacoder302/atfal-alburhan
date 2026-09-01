@@ -1,14 +1,16 @@
 const { authenticate } = require(`${__middelwares}/auth`);
-const { checkRole } = require(`${__middelwares}/roles`);
-const { ROLES } = require(`${__utils}/roles`);
+const { attachScope, requirePermission } = require(`${__middelwares}/permissions`);
+const { PERMISSIONS } = require(`${__utils}/permissions`);
 
-const superAdminOnly = [authenticate, checkRole(ROLES.SUPER_ADMIN)];
+const authScoped = [authenticate, attachScope];
+const read = [...authScoped, requirePermission(PERMISSIONS.CITIES_READ)];
+const manage = [...authScoped, requirePermission(PERMISSIONS.CITIES_MANAGE)];
 
 module.exports = (router, controller) => {
-    router.post('/cities', ...superAdminOnly, controller.createCity);
-    router.get('/cities', ...superAdminOnly, controller.listCities);
-    router.get('/cities/:id', ...superAdminOnly, controller.getCity);
-    router.patch('/cities/:id', ...superAdminOnly, controller.updateCity);
-    router.patch('/cities/:id/status', ...superAdminOnly, controller.setCityStatus);
-    router.delete('/cities/:id', ...superAdminOnly, controller.deleteCity);
+    router.post('/cities', ...manage, controller.createCity);
+    router.get('/cities', ...read, controller.listCities);
+    router.get('/cities/:id', ...read, controller.getCity);
+    router.patch('/cities/:id', ...manage, controller.updateCity);
+    router.patch('/cities/:id/status', ...manage, controller.setCityStatus);
+    router.delete('/cities/:id', ...manage, controller.deleteCity);
 }

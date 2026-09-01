@@ -1,4 +1,5 @@
 const User = require(`${__models}/users`);
+const ParkAdminAssignment = require(`${__models}/parkAdminAssignment`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { ROLES, ROLE_VALUES } = require(`${__utils}/roles`);
 const { escapeRegex } = require(`${__utils}/text`);
@@ -161,6 +162,17 @@ exports.updateUser = async (req, res) => {
             return responseHandler.notFound(res, "User not found.");
         }
 
+        if (role !== undefined && role !== ROLES.SUPER_ADMIN && user.role === ROLES.SUPER_ADMIN && user.isActive) {
+            const activeSuperAdmins = await User.countDocuments({ role: ROLES.SUPER_ADMIN, isActive: true });
+            if (activeSuperAdmins <= 1) {
+                return responseHandler.validationError(
+                    res,
+                    ["At least one active Super Admin is required."],
+                    "Action not allowed."
+                );
+            }
+        }
+
         if (email !== undefined) {
             const normalizedEmail = email.toLowerCase().trim();
             if (normalizedEmail !== user.email) {
@@ -180,10 +192,18 @@ exports.updateUser = async (req, res) => {
         }
 
         if (name !== undefined) user.name = name.trim();
+        const previousRole = user.role;
         if (role !== undefined) user.role = role;
         if (password) user.password = password;
 
         await user.save();
+
+        // A user who is no longer a Park Admin shouldn't retain stale park
+        // assignments — they'd otherwise dangle, unreachable through any UI.
+        if (role !== undefined && previousRole === ROLES.PARK_ADMIN && role !== ROLES.PARK_ADMIN) {
+            await ParkAdminAssignment.deleteMany({ user: user._id });
+        }
+
         return responseHandler.success(res, { user: user.toJSON() }, "User updated successfully.");
     } catch (error) {
         if (error.name === "CastError") {
@@ -284,6 +304,7 @@ exports.deleteUser = async (req, res) => {
         }
 
         await user.deleteOne();
+        await ParkAdminAssignment.deleteMany({ user: user._id });
 
         return responseHandler.success(res, {}, "User deleted successfully.");
     } catch (error) {

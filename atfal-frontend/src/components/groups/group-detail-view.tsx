@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Baby,
@@ -61,9 +60,10 @@ import { StudentPickerDialog } from "@/components/students/student-picker-dialog
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { UserAvatar } from "@/components/users/user-avatar";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useGroupAnalytics } from "@/hooks/use-analytics";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import {
   useAssignMuawin,
   useAssignMurabbi,
@@ -79,6 +79,7 @@ import {
   useStudentsList,
 } from "@/hooks/use-students";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { getInitials } from "@/lib/utils";
 import type { User } from "@/types/auth";
 import type { AnalyticsDateRangeParams } from "@/types/analytics";
@@ -95,19 +96,10 @@ function formatDate(value: string) {
 }
 
 export function GroupDetailView({ groupId }: { groupId: string }) {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
+  const hasAccess = usePermission(PERMISSIONS.GROUPS_READ);
 
   const { data: groupData, isLoading: isLoadingGroup, isError: isGroupError } = useGroup(
-    isSuperAdmin ? groupId : undefined
+    hasAccess ? groupId : undefined
   );
   const setGroupStatusMutation = useSetGroupStatus();
   const [editingGroup, setEditingGroup] = useState(false);
@@ -124,7 +116,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
   const [attendanceRange, setAttendanceRange] = useState<AnalyticsDateRangeParams>({});
   const { data: groupAnalytics, isLoading: isLoadingAnalytics } = useGroupAnalytics(
-    isSuperAdmin ? groupId : undefined,
+    hasAccess ? groupId : undefined,
     attendanceRange
   );
 
@@ -282,8 +274,15 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   if (isLoadingGroup) {

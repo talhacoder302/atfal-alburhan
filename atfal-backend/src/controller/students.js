@@ -4,6 +4,7 @@ const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { GENDER_VALUES } = require(`${__utils}/gender`);
 const { recordMoveHistory } = require(`${__controller}/studentProfile`);
+const { getAccessibleGroupIds } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const MIN_CONTACT_LENGTH = 7;
@@ -127,11 +128,23 @@ exports.listStudents = async (req, res) => {
         }
         if (status === "active") filter.isActive = true;
         else if (status === "inactive") filter.isActive = false;
+        // Never let a caller-supplied group/park filter override the caller's
+        // actual scope — intersect the two rather than trusting the query param.
+        const accessibleGroupIds = await getAccessibleGroupIds(req.scope);
         if (group && typeof group === "string") {
-            filter.group = group;
+            const withinScope = accessibleGroupIds === null || accessibleGroupIds.some((id) => id.toString() === group);
+            filter.group = withinScope ? group : { $in: [] };
         } else if (park && typeof park === "string") {
-            const groupIds = await Group.find({ park }).distinct("_id");
+            const parkGroupIds = await Group.find({ park }).distinct("_id");
+            const groupIds =
+                accessibleGroupIds === null
+                    ? parkGroupIds
+                    : parkGroupIds.filter((id) =>
+                          accessibleGroupIds.some((allowed) => allowed.toString() === id.toString())
+                      );
             filter.group = { $in: groupIds };
+        } else if (accessibleGroupIds !== null) {
+            filter.group = { $in: accessibleGroupIds };
         }
         if (gender && GENDER_VALUES.includes(gender)) {
             filter.gender = gender;

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Activity as ActivityIcon,
   ArrowLeft,
@@ -67,14 +66,16 @@ import { DeleteGroupDialog } from "@/components/groups/delete-group-dialog";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { ParkFormDialog } from "@/components/parks/park-form-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useActivitiesList } from "@/hooks/use-activities";
 import { useParkAnalytics } from "@/hooks/use-analytics";
 import { useClassesList, useSetClassStatus } from "@/hooks/use-classes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGroupsList, useSetGroupStatus } from "@/hooks/use-groups";
+import { usePermission } from "@/hooks/use-permission";
 import { usePark, useSetParkStatus } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { formatTime } from "@/lib/utils";
 import type { ActivitiesStatusFilter } from "@/types/activity";
 import type { AnalyticsDateRangeParams } from "@/types/analytics";
@@ -93,26 +94,17 @@ function formatDate(value: string) {
 }
 
 export function ParkDetailView({ parkId }: { parkId: string }) {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
+  const hasAccess = usePermission(PERMISSIONS.PARKS_READ);
 
   const { data: parkData, isLoading: isLoadingPark, isError: isParkError } = usePark(
-    isSuperAdmin ? parkId : undefined
+    hasAccess ? parkId : undefined
   );
   const setParkStatusMutation = useSetParkStatus();
   const [editingPark, setEditingPark] = useState(false);
 
   const [attendanceRange, setAttendanceRange] = useState<AnalyticsDateRangeParams>({});
   const { data: parkAnalytics, isLoading: isLoadingAnalytics } = useParkAnalytics(
-    isSuperAdmin ? parkId : undefined,
+    hasAccess ? parkId : undefined,
     attendanceRange
   );
 
@@ -262,8 +254,15 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
     setActivitiesPage(1);
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   if (isLoadingPark) {

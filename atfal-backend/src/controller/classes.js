@@ -5,6 +5,7 @@ const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { TIME_FORMAT_REGEX } = require(`${__utils}/time`);
 const { getClassDates } = require(`${__controller}/classDates`);
+const { getAccessibleParkIds, scopeParkFilter } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -135,12 +136,17 @@ exports.listClasses = async (req, res) => {
 
         // Park is the direct owner; City is a convenience that resolves down
         // to the set of Parks it contains.
+        let candidateParkIds = null;
         if (park && typeof park === "string") {
-            filter.park = park;
+            candidateParkIds = [park];
         } else if (city && typeof city === "string") {
-            const parkIds = await Park.find({ city }).distinct("_id");
-            filter.park = { $in: parkIds };
+            candidateParkIds = await Park.find({ city }).distinct("_id");
         }
+        // Never let a caller-supplied park/city filter override the caller's
+        // actual scope — intersect the two rather than trusting the query param.
+        const accessibleParkIds = await getAccessibleParkIds(req.scope);
+        const parkFilter = scopeParkFilter(candidateParkIds, accessibleParkIds);
+        if (parkFilter !== null) filter.park = parkFilter;
 
         const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "name";
         const sortDirection = sortOrder === "desc" ? -1 : 1;

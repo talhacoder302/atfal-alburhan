@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Building2,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -50,10 +50,12 @@ import {
 import { CityFormDialog } from "@/components/cities/city-form-dialog";
 import { DeleteCityDialog } from "@/components/cities/delete-city-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useCitiesList, useSetCityStatus } from "@/hooks/use-cities";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import type { City, CitiesStatusFilter } from "@/types/city";
 
 const PAGE_SIZE = 10;
@@ -67,22 +69,13 @@ function formatDate(value: string) {
 }
 
 export function CitiesView() {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.CITIES_READ);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState<CitiesStatusFilter>("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
   const { data, isLoading, isFetching, isError, refetch } = useCitiesList({
     page,
@@ -130,8 +123,15 @@ export function CitiesView() {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   const cities = data?.cities ?? [];

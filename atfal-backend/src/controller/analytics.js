@@ -8,6 +8,9 @@ const Student = require(`${__models}/student`);
 const User = require(`${__models}/users`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { ROLES } = require(`${__utils}/roles`);
+const GroupMurabbi = require(`${__models}/groupMurabbi`);
+const MurabbiMuawin = require(`${__models}/murabbiMuawin`);
+const { getAccessibleParkIds, getAccessibleGroupIds } = require(`${__utils}/scope`);
 
 const RECENT_SESSIONS_LIMIT = 8;
 const GROUP_COMPARISON_LIMIT = 8;
@@ -93,13 +96,39 @@ exports.getOverview = async (req, res) => {
         const classDateIds = await getClassDateIdsForRange(range);
         const baseFilter = buildClassDateFilter(classDateIds);
 
+        // Scope every count and aggregation to the caller's accessible Parks —
+        // a no-op for SUPER_ADMIN, since accessibleParkIds is then null.
+        const accessibleParkIds = await getAccessibleParkIds(req.scope);
+        const isScoped = accessibleParkIds !== null;
+        const parkCountFilter = isScoped ? { _id: { $in: accessibleParkIds } } : {};
+        const groupCountFilter = isScoped ? { park: { $in: accessibleParkIds } } : {};
+        const accessibleGroupIdsForCounts = isScoped
+            ? await Group.find(groupCountFilter).distinct("_id")
+            : null;
+        if (isScoped) {
+            const accessibleClassIds = await Class.find({ park: { $in: accessibleParkIds } }).distinct("_id");
+            baseFilter.class = { $in: accessibleClassIds };
+        }
+
         const [cities, parks, groups, activeAtfal, murabbi, muawin] = await Promise.all([
-            City.countDocuments(),
-            Park.countDocuments(),
-            Group.countDocuments(),
-            Student.countDocuments({ isActive: true, isDeleted: { $ne: true } }),
-            User.countDocuments({ role: ROLES.MURABBI, isActive: true }),
-            User.countDocuments({ role: ROLES.MUAWIN, isActive: true }),
+            isScoped ? Park.find(parkCountFilter).distinct("city").then((ids) => ids.length) : City.countDocuments(),
+            Park.countDocuments(parkCountFilter),
+            Group.countDocuments(groupCountFilter),
+            Student.countDocuments({
+                isActive: true,
+                isDeleted: { $ne: true },
+                ...(accessibleGroupIdsForCounts ? { group: { $in: accessibleGroupIdsForCounts } } : {}),
+            }),
+            isScoped
+                ? GroupMurabbi.find({ group: { $in: accessibleGroupIdsForCounts }, isActive: true })
+                      .distinct("murabbi")
+                      .then((ids) => ids.length)
+                : User.countDocuments({ role: ROLES.MURABBI, isActive: true }),
+            isScoped
+                ? MurabbiMuawin.find({ group: { $in: accessibleGroupIdsForCounts }, isActive: true })
+                      .distinct("muawin")
+                      .then((ids) => ids.length)
+                : User.countDocuments({ role: ROLES.MUAWIN, isActive: true }),
         ]);
 
         const [attendance, trend] = await Promise.all([getStatusSummary(baseFilter), getTrend(baseFilter)]);

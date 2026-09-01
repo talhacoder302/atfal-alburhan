@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
@@ -54,11 +53,13 @@ import { CityFormDialog } from "@/components/cities/city-form-dialog";
 import { DeleteParkDialog } from "@/components/parks/delete-park-dialog";
 import { ParkFormDialog } from "@/components/parks/park-form-dialog";
 import { StatusIndicator } from "@/components/users/status-indicator";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useCity, useSetCityStatus } from "@/hooks/use-cities";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import { useParksList, useSetParkStatus } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import type { ParksStatusFilter, Park } from "@/types/park";
 
 const PAGE_SIZE = 10;
@@ -72,19 +73,10 @@ function formatDate(value: string) {
 }
 
 export function CityDetailView({ cityId }: { cityId: string }) {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
+  const hasAccess = usePermission(PERMISSIONS.CITIES_READ);
 
   const { data: cityData, isLoading: isLoadingCity, isError: isCityError } = useCity(
-    isSuperAdmin ? cityId : undefined
+    hasAccess ? cityId : undefined
   );
   const setCityStatusMutation = useSetCityStatus();
   const [editingCity, setEditingCity] = useState(false);
@@ -155,8 +147,15 @@ export function CityDetailView({ cityId }: { cityId: string }) {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   if (isLoadingCity) {

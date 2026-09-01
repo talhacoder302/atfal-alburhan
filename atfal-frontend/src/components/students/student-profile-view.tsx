@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Move, Pencil, ShieldCheck as ShieldCheckIcon, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,25 +16,18 @@ import { ActivitiesTab } from "@/components/students/profile/activities-tab";
 import { AttendanceTab } from "@/components/students/profile/attendance-tab";
 import { GroupHistoryTab } from "@/components/students/profile/group-history-tab";
 import { OverviewTab } from "@/components/students/profile/overview-tab";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useSetStudentStatus } from "@/hooks/use-students";
 import { useStudentProfile } from "@/hooks/use-student-profile";
+import { usePermission } from "@/hooks/use-permission";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { getInitials } from "@/lib/utils";
 
 export function StudentProfileView({ studentId }: { studentId: string }) {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.ATFAL_READ);
 
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
-
-  const { data, isLoading, isError } = useStudentProfile(isSuperAdmin ? studentId : undefined);
+  const { data, isLoading, isError } = useStudentProfile(hasAccess ? studentId : undefined);
   const setStatusMutation = useSetStudentStatus();
 
   const [editing, setEditing] = useState(false);
@@ -61,8 +53,15 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   if (isLoading) {

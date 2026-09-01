@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -51,10 +51,13 @@ import { StatusIndicator } from "@/components/users/status-indicator";
 import { UserAvatar } from "@/components/users/user-avatar";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { UserViewDialog } from "@/components/users/user-view-dialog";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import { useSetUserStatus, useUsersList } from "@/hooks/use-users";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
 import type { User } from "@/types/user";
 
@@ -69,8 +72,8 @@ function formatDate(value: string) {
 }
 
 export function UsersView() {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const { data: currentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.USERS_MANAGE);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -78,14 +81,6 @@ export function UsersView() {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
   const { data, isLoading, isFetching, isError, refetch } = useUsersList({
     page,
@@ -136,8 +131,15 @@ export function UsersView() {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   const users = data?.users ?? [];

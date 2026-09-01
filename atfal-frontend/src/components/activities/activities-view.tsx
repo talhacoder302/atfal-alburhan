@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -49,13 +49,15 @@ import {
 } from "@/components/ui/table";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { ActivityFormDialog } from "@/components/activities/activity-form-dialog";
-import { useCurrentUser } from "@/hooks/use-auth";
 import { useCitiesList } from "@/hooks/use-cities";
 import { useActivitiesList, useDeleteActivity, useSetActivityStatus } from "@/hooks/use-activities";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import {
   ACTIVITY_TYPES,
   ACTIVITY_TYPE_LABELS,
@@ -79,8 +81,7 @@ function formatDate(value: string) {
 }
 
 export function ActivitiesView() {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.ACTIVITIES_READ);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -91,14 +92,6 @@ export function ActivitiesView() {
   const [whenFilter, setWhenFilter] = useState<ActivitiesWhenFilter>("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
   const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
   const cities = citiesData?.cities ?? [];
@@ -190,8 +183,15 @@ export function ActivitiesView() {
     });
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   const activities = data?.activities ?? [];

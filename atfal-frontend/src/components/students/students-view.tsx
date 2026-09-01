@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Baby,
   ChevronLeft,
   ChevronRight,
   Eye,
   FolderKanban,
+  Loader2,
   MoreHorizontal,
   Move,
   Pencil,
@@ -52,14 +52,16 @@ import { StatusIndicator } from "@/components/users/status-indicator";
 import { MoveStudentDialog } from "@/components/students/move-student-dialog";
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useCitiesList } from "@/hooks/use-cities";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGroupsList } from "@/hooks/use-groups";
+import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
 import { useSetStudentStatus, useStudentsList } from "@/hooks/use-students";
 import { ApiError } from "@/lib/api-client";
 import { GENDER_LABELS } from "@/lib/gender";
+import { PERMISSIONS } from "@/lib/permissions";
 import { getInitials } from "@/lib/utils";
 import type { Student, StudentsStatusFilter } from "@/types/student";
 
@@ -74,8 +76,7 @@ function formatDate(value: string) {
 }
 
 export function StudentsView() {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.ATFAL_READ);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -85,14 +86,6 @@ export function StudentsView() {
   const [statusFilter, setStatusFilter] = useState<StudentsStatusFilter>("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
   const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
   const cities = citiesData?.cities ?? [];
@@ -185,8 +178,15 @@ export function StudentsView() {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   const students = data?.students ?? [];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -43,8 +43,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { ActivityFormDialog } from "@/components/activities/activity-form-dialog";
 import { AddParticipantsDialog } from "@/components/activities/add-participants-dialog";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import {
   useActivity,
   useActivityParticipants,
@@ -54,6 +55,7 @@ import {
   useUpdateParticipantStatus,
 } from "@/hooks/use-activities";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { formatTime, getInitials } from "@/lib/utils";
 import {
   ACTIVITY_TYPE_LABELS,
@@ -86,18 +88,10 @@ function showApiError(error: unknown) {
 
 export function ActivityDetailView({ activityId }: { activityId: string }) {
   const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
+  const hasAccess = usePermission(PERMISSIONS.ACTIVITIES_READ);
 
   const { data: activityData, isLoading: isLoadingActivity, isError: isActivityError } = useActivity(
-    isSuperAdmin ? activityId : undefined
+    hasAccess ? activityId : undefined
   );
   const setStatusMutation = useSetActivityStatus();
   const deleteMutation = useDeleteActivity();
@@ -116,7 +110,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     data: participantsData,
     isLoading: isLoadingParticipants,
     isFetching: isFetchingParticipants,
-  } = useActivityParticipants(isSuperAdmin ? activityId : undefined, {
+  } = useActivityParticipants(hasAccess ? activityId : undefined, {
     page: participantsPage,
     limit: PARTICIPANTS_PAGE_SIZE,
     search: debouncedParticipantsSearch || undefined,
@@ -185,8 +179,15 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   if (isLoadingActivity) {

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
+  Loader2,
   UserMinus,
   XCircle,
 } from "lucide-react";
@@ -19,10 +20,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useClassSessions } from "@/hooks/use-attendance";
 import { useClassesList } from "@/hooks/use-classes";
+import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
+import { PERMISSIONS } from "@/lib/permissions";
 
 function formatSessionDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -34,17 +37,8 @@ function formatSessionDate(value: string) {
 }
 
 export function AttendanceView() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
+  const hasAccess = usePermission(PERMISSIONS.ATTENDANCE_READ);
 
   const [parkId, setParkId] = useState(searchParams.get("park") ?? "");
   const [classId, setClassId] = useState(searchParams.get("class") ?? "");
@@ -69,8 +63,15 @@ export function AttendanceView() {
     setClassId("");
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   return (

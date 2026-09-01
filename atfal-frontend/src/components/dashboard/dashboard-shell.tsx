@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { useCurrentUser, useLogout } from "@/hooks/use-auth";
+import { hasPermission, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { getInitials } from "@/lib/utils";
 
@@ -57,7 +58,8 @@ type NavItem = {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  superAdminOnly?: boolean;
+  /** Omit for items every authenticated user can see (e.g. the Dashboard home). */
+  requiredPermission?: Permission;
 };
 
 type NavSection = {
@@ -72,32 +74,32 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     label: "Administration",
-    items: [{ href: "/dashboard/users", label: "Users", icon: UsersIcon, superAdminOnly: true }],
+    items: [{ href: "/dashboard/users", label: "Users", icon: UsersIcon, requiredPermission: PERMISSIONS.USERS_MANAGE }],
   },
   {
     label: "Programs",
     items: [
-      { href: "/dashboard/cities", label: "Cities", icon: Building2 },
-      { href: "/dashboard/parks", label: "Parks", icon: Trees },
-      { href: "/dashboard/groups", label: "Groups", icon: FolderKanban },
-      { href: "/dashboard/classes", label: "Classes", icon: CalendarDays },
-      { href: "/dashboard/teams", label: "Teams", icon: UsersRound },
+      { href: "/dashboard/cities", label: "Cities", icon: Building2, requiredPermission: PERMISSIONS.CITIES_READ },
+      { href: "/dashboard/parks", label: "Parks", icon: Trees, requiredPermission: PERMISSIONS.PARKS_READ },
+      { href: "/dashboard/groups", label: "Groups", icon: FolderKanban, requiredPermission: PERMISSIONS.GROUPS_READ },
+      { href: "/dashboard/classes", label: "Classes", icon: CalendarDays, requiredPermission: PERMISSIONS.CLASSES_READ },
+      { href: "/dashboard/teams", label: "Teams", icon: UsersRound, requiredPermission: PERMISSIONS.GROUPS_READ },
     ],
   },
   {
     label: "People",
     items: [
-      { href: "/dashboard/murabbi", label: "Murabbi", icon: GraduationCap },
-      { href: "/dashboard/muawin", label: "Muawin", icon: UserCog },
-      { href: "/dashboard/atfal", label: "Atfal", icon: Baby },
+      { href: "/dashboard/murabbi", label: "Murabbi", icon: GraduationCap, requiredPermission: PERMISSIONS.USERS_MANAGE },
+      { href: "/dashboard/muawin", label: "Muawin", icon: UserCog, requiredPermission: PERMISSIONS.USERS_MANAGE },
+      { href: "/dashboard/atfal", label: "Atfal", icon: Baby, requiredPermission: PERMISSIONS.ATFAL_READ },
     ],
   },
   {
     label: "Operations",
     items: [
-      { href: "/dashboard/attendance", label: "Attendance", icon: CalendarCheck },
-      { href: "/dashboard/activities", label: "Activities", icon: Activity },
-      { href: "/dashboard/reports", label: "Reports", icon: BarChart3 },
+      { href: "/dashboard/attendance", label: "Attendance", icon: CalendarCheck, requiredPermission: PERMISSIONS.ATTENDANCE_READ },
+      { href: "/dashboard/activities", label: "Activities", icon: Activity, requiredPermission: PERMISSIONS.ACTIVITIES_READ },
+      { href: "/dashboard/reports", label: "Reports", icon: BarChart3, requiredPermission: PERMISSIONS.ANALYTICS_READ },
     ],
   },
 ];
@@ -106,6 +108,7 @@ const IMPLEMENTED_HREFS = new Set([
   "/dashboard",
   "/dashboard/users",
   "/dashboard/cities",
+  "/dashboard/parks",
   "/dashboard/atfal",
   "/dashboard/classes",
   "/dashboard/attendance",
@@ -137,7 +140,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
   const activeItem = NAV_SECTIONS.flatMap((section) => section.items).find(
     (item) => IMPLEMENTED_HREFS.has(item.href) && isNavItemActive(pathname, item.href)
   );
@@ -168,7 +170,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <SidebarContent>
           {NAV_SECTIONS.map((section) => {
-            const visibleItems = section.items.filter((item) => !item.superAdminOnly || isSuperAdmin);
+            const visibleItems = section.items.filter(
+              (item) => !item.requiredPermission || hasPermission(user.role, item.requiredPermission)
+            );
             if (visibleItems.length === 0) return null;
 
             return (

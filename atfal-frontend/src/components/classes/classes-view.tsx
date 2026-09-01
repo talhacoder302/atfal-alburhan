@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -48,20 +48,21 @@ import {
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { ClassFormDialog } from "@/components/classes/class-form-dialog";
 import { ClassViewDialog } from "@/components/classes/class-view-dialog";
-import { useCurrentUser } from "@/hooks/use-auth";
+import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useCitiesList } from "@/hooks/use-cities";
 import { useClassesList, useSetClassStatus } from "@/hooks/use-classes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
+import { PERMISSIONS } from "@/lib/permissions";
 import { formatTime } from "@/lib/utils";
 import type { Class, ClassesStatusFilter } from "@/types/class";
 
 const PAGE_SIZE = 10;
 
 export function ClassesView() {
-  const router = useRouter();
-  const { data: currentUser, isLoading: isLoadingCurrentUser } = useCurrentUser();
+  const hasAccess = usePermission(PERMISSIONS.CLASSES_READ);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -70,14 +71,6 @@ export function ClassesView() {
   const [statusFilter, setStatusFilter] = useState<ClassesStatusFilter>("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  useEffect(() => {
-    if (!isLoadingCurrentUser && currentUser && currentUser.role !== "SUPER_ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [isLoadingCurrentUser, currentUser, router]);
-
-  const isSuperAdmin = !isLoadingCurrentUser && currentUser?.role === "SUPER_ADMIN";
 
   const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
   const cities = citiesData?.cities ?? [];
@@ -147,8 +140,15 @@ export function ClassesView() {
     );
   };
 
-  if (!isSuperAdmin) {
-    return null;
+  if (hasAccess === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!hasAccess) {
+    return <ForbiddenState />;
   }
 
   const classes = data?.classes ?? [];

@@ -1,6 +1,7 @@
 const ROLES = Object.freeze({
     SUPER_ADMIN: "SUPER_ADMIN",
     PARK_ADMIN: "PARK_ADMIN",
+    ADMIN_TEAM: "ADMIN_TEAM",
     MURABBI: "MURABBI",
     MUAWIN: "MUAWIN",
     IT_TEAM: "IT_TEAM",

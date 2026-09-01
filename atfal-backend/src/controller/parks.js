@@ -3,6 +3,7 @@ const City = require(`${__models}/city`);
 const Group = require(`${__models}/group`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
+const { getAccessibleParkIds } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const ALLOWED_SORT_FIELDS = ["name", "createdAt", "updatedAt"];
@@ -110,6 +111,11 @@ exports.listParks = async (req, res) => {
         else if (status === "inactive") filter.isActive = false;
         if (city && typeof city === "string") {
             filter.city = city;
+        }
+
+        const accessibleParkIds = await getAccessibleParkIds(req.scope);
+        if (accessibleParkIds !== null) {
+            filter._id = { $in: accessibleParkIds };
         }
 
         const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "name";

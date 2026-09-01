@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Mail, User as UserIcon } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, Search, Trees, User as UserIcon, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -25,11 +25,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api-client";
 import { ROLE_DOT_STYLES, ROLES, ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useCreateUser, useUpdateUser } from "@/hooks/use-users";
+import { useAssignedParks, useAssignPark, useRemovePark } from "@/hooks/use-park-admin-assignments";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useParksList } from "@/hooks/use-parks";
 import type { User } from "@/types/user";
 
 const formSchema = z.object({
@@ -76,11 +80,13 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     handleSubmit,
     reset,
     setError,
+    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: DEFAULT_VALUES,
   });
+  const watchedRole = watch("role");
 
   useEffect(() => {
     if (!open) return;
@@ -264,6 +270,8 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             {errors.role && <p className="text-xs text-destructive">{errors.role.message}</p>}
           </div>
 
+          {isEdit && watchedRole === "PARK_ADMIN" && <ParkAssignmentSection userId={user!._id} />}
+
           {!isEdit && (
             <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2.5">
               <div>
@@ -297,5 +305,118 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Only rendered while editing an existing PARK_ADMIN — a brand-new user has
+ * no id yet to assign parks to. Changes here are saved immediately (their own
+ * endpoints), independent of the surrounding form's Save button. */
+function ParkAssignmentSection({ userId }: { userId: string }) {
+  const { data, isLoading } = useAssignedParks(userId);
+  const assignedParks = data?.parks ?? [];
+  const assignMutation = useAssignPark();
+  const removeMutation = useRemovePark();
+
+  const [searchInput, setSearchInput] = useState("");
+  const debouncedSearch = useDebouncedValue(searchInput, 300);
+  const { data: parksData, isLoading: isLoadingParks } = useParksList({
+    page: 1,
+    limit: 20,
+    status: "active",
+    search: debouncedSearch || undefined,
+    sortBy: "name",
+    sortOrder: "asc",
+  });
+  const assignedIds = new Set(assignedParks.map((p) => p._id));
+  const candidateParks = (parksData?.parks ?? []).filter((p) => !assignedIds.has(p._id));
+
+  function showError(error: unknown) {
+    const message =
+      error instanceof ApiError
+        ? error.errors?.length
+          ? error.errors.join(" ")
+          : error.message
+        : "Something went wrong. Please try again.";
+    toast.error(message);
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+      <p className="text-sm font-medium">Assigned parks</p>
+      <p className="text-xs text-muted-foreground">
+        This user can only access data within these parks.
+      </p>
+
+      {isLoading ? (
+        <Skeleton className="h-8 w-full rounded-md" />
+      ) : assignedParks.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No parks assigned yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {assignedParks.map((park) => (
+            <span
+              key={park._id}
+              className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 py-1 pr-1 pl-2.5 text-xs font-medium text-brand"
+            >
+              <Trees className="size-3" />
+              {park.city.name} / {park.name}
+              <button
+                type="button"
+                disabled={removeMutation.isPending}
+                onClick={() =>
+                  removeMutation.mutate(
+                    { userId, parkId: park._id },
+                    { onError: showError }
+                  )
+                }
+                className="rounded-full p-0.5 hover:bg-brand/20 disabled:opacity-50"
+                aria-label={`Remove ${park.name}`}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search parks to add"
+          className="h-8 pl-8 text-xs"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+        />
+      </div>
+      {searchInput && (
+        <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-md border bg-background p-1">
+          {isLoadingParks ? (
+            <div className="flex items-center justify-center py-3">
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+            </div>
+          ) : candidateParks.length === 0 ? (
+            <p className="px-2 py-2 text-xs text-muted-foreground">No matching parks.</p>
+          ) : (
+            candidateParks.map((park) => (
+              <button
+                key={park._id}
+                type="button"
+                disabled={assignMutation.isPending}
+                onClick={() => {
+                  assignMutation.mutate(
+                    { userId, park: park._id },
+                    { onSuccess: () => setSearchInput(""), onError: showError }
+                  );
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted disabled:opacity-50"
+              >
+                <Trees className="size-3.5 text-muted-foreground" />
+                {park.city.name} / {park.name}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }
