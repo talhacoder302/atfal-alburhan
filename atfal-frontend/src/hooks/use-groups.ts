@@ -7,11 +7,12 @@ import type { CreateGroupPayload, ListGroupsParams, UpdateGroupPayload } from "@
 
 export const GROUPS_QUERY_KEY = ["groups"] as const;
 
-export function useGroupsList(params: ListGroupsParams) {
+export function useGroupsList(params: ListGroupsParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...GROUPS_QUERY_KEY, params],
     queryFn: () => groupsApi.list(params),
     placeholderData: keepPreviousData,
+    enabled: options?.enabled,
   });
 }
 

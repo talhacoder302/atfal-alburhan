@@ -35,7 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatusIndicator } from "@/components/users/status-indicator";
-import { useCitiesList } from "@/hooks/use-cities";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
@@ -49,28 +49,30 @@ export function ParksView() {
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
-  const [cityFilter, setCityFilter] = useState<string>("all");
+  const [cityFilter, setCityFilter] = useState<SelectableCity | null>(null);
   const [statusFilter, setStatusFilter] = useState<ParksStatusFilter>("all");
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
-  const cities = citiesData?.cities ?? [];
 
   const { data, isLoading, isFetching, isError, refetch } = useParksList({
     page,
     limit: PAGE_SIZE,
     search: debouncedSearch || undefined,
-    city: cityFilter !== "all" ? cityFilter : undefined,
+    city: cityFilter ? cityFilter._id : undefined,
     status: statusFilter,
     sortBy: "name",
     sortOrder: "asc",
   });
 
-  const hasActiveFilters = Boolean(debouncedSearch) || cityFilter !== "all" || statusFilter !== "all";
+  const hasActiveFilters = Boolean(debouncedSearch) || !!cityFilter || statusFilter !== "all";
   const clearFilters = () => {
     setSearchInput("");
-    setCityFilter("all");
+    setCityFilter(null);
     setStatusFilter("all");
+    setPage(1);
+  };
+
+  const handleCityChange = (city: SelectableCity | null) => {
+    setCityFilter(city);
     setPage(1);
   };
 
@@ -111,30 +113,9 @@ export function ParksView() {
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
-        <Select
-          value={cityFilter}
-          onValueChange={(value) => {
-            setCityFilter(value ?? "all");
-            setPage(1);
-          }}
-        >
-          <SelectTrigger className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-36">
-            <SelectValue placeholder="All cities">
-              {(value: string | null) => {
-                const match = cities.find((c) => c._id === value);
-                return match ? match.name : "All cities";
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All cities</SelectItem>
-            {cities.map((c) => (
-              <SelectItem key={c._id} value={c._id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full sm:w-36">
+          <CitySelector value={cityFilter} onChange={handleCityChange} activeOnly={false} placeholder="All cities" />
+        </div>
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 

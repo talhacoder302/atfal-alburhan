@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ChevronDown, FolderKanban, Loader2, Phone, User as UserIcon } from "lucide-react";
+import { Loader2, Phone, User as UserIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,10 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
 import { GENDER_LABELS, GENDERS } from "@/lib/gender";
-import { GroupPickerDialog } from "@/components/students/group-picker-dialog";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
+import { GroupSelector, type SelectableGroup } from "@/components/shared/group-selector";
 import { useCreateStudent, useUpdateStudent } from "@/hooks/use-students";
-import { useParksList } from "@/hooks/use-parks";
-import type { Group } from "@/types/group";
 import type { Student } from "@/types/student";
 
 const formSchema = z.object({
@@ -74,10 +74,10 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
   const updateMutation = useUpdateStudent();
   const isPending = createMutation.isPending || updateMutation.isPending;
 
-  const [selectedParkId, setSelectedParkId] = useState<string>("");
-  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+  const [selectedPark, setSelectedPark] = useState<SelectablePark | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<SelectableGroup | null>(null);
   const [groupError, setGroupError] = useState<string | null>(null);
-  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
 
   // Re-seed the Park/Group selection whenever the dialog transitions from
   // closed to open, without doing it in an effect (adjust state during
@@ -85,21 +85,13 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
   const [wasOpen, setWasOpen] = useState(false);
   if (open && !wasOpen) {
     setWasOpen(true);
-    setSelectedParkId(student?.group.park?._id ?? "");
+    setSelectedCity(null);
+    setSelectedPark(null);
     setSelectedGroup(null);
     setGroupError(null);
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
-
-  const { data: parksData, isLoading: isLoadingParks } = useParksList({
-    status: "active",
-    limit: 100,
-    sortBy: "name",
-    sortOrder: "asc",
-  });
-  const parks = parksData?.parks ?? [];
-  const selectedPark = parks.find((p) => p._id === selectedParkId);
 
   const {
     register,
@@ -143,18 +135,24 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
     toast.error("Something went wrong. Please try again.");
   }
 
-  const handleParkChange = (parkId: string | null) => {
-    setSelectedParkId(parkId ?? "");
+  const handleCityChange = (city: SelectableCity | null) => {
+    setSelectedCity(city);
+    setSelectedPark(null);
+    setSelectedGroup(null);
+    setGroupError(null);
+  };
+
+  const handleParkChange = (park: SelectablePark | null) => {
+    setSelectedPark(park);
     // Changing the park invalidates the previously selected group (it belongs
     // to the old park), so it must be cleared rather than left dangling.
     setSelectedGroup(null);
     setGroupError(null);
   };
 
-  const handleGroupSelect = (group: Group) => {
+  const handleGroupChange = (group: SelectableGroup | null) => {
     setSelectedGroup(group);
     setGroupError(null);
-    setGroupPickerOpen(false);
   };
 
   const onSubmit = (values: FormValues) => {
@@ -209,8 +207,7 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
   };
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{isEdit ? "Edit student" : "Add student"}</DialogTitle>
@@ -330,51 +327,31 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
             </div>
 
             {showGroupField && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="student-park">Park</Label>
-                  <Select
-                    value={selectedParkId}
-                    onValueChange={handleParkChange}
-                    disabled={isPending || isLoadingParks}
-                  >
-                    <SelectTrigger id="student-park" className="w-full">
-                      <SelectValue placeholder="Select a park">
-                        {(value: string | null) => {
-                          const match = parks.find((p) => p._id === value);
-                          return match ? `${match.city.name} / ${match.name}` : "Select a park";
-                        }}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {parks.map((p) => (
-                        <SelectItem key={p._id} value={p._id}>
-                          {p.city.name} / {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label>City</Label>
+                  <CitySelector value={selectedCity} onChange={handleCityChange} disabled={isPending} />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="student-group">Group</Label>
-                  <Button
-                    id="student-group"
-                    type="button"
-                    variant="outline"
-                    disabled={isPending || !selectedParkId}
-                    aria-invalid={!!groupError}
-                    onClick={() => setGroupPickerOpen(true)}
-                    className="w-full justify-between font-normal"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 truncate">
-                      <FolderKanban className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">
-                        {selectedGroup ? selectedGroup.name : selectedParkId ? "Select group" : "Select a park first"}
-                      </span>
-                    </span>
-                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-                  </Button>
+                  <Label>Park</Label>
+                  <ParkSelector
+                    value={selectedPark}
+                    onChange={handleParkChange}
+                    cityId={selectedCity?._id}
+                    disabled={isPending}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Group</Label>
+                  <GroupSelector
+                    value={selectedGroup}
+                    onChange={handleGroupChange}
+                    parkId={selectedPark?._id}
+                    disabled={isPending}
+                    ariaInvalid={!!groupError}
+                  />
                   {groupError && <p className="text-xs text-destructive">{groupError}</p>}
                 </div>
               </div>
@@ -407,17 +384,6 @@ export function StudentFormDialog({ open, onOpenChange, student, groupId }: Stud
             </DialogFooter>
           </form>
         </DialogContent>
-        </Dialog>
-
-      {selectedParkId && (
-        <GroupPickerDialog
-          open={groupPickerOpen}
-          onOpenChange={setGroupPickerOpen}
-          parkId={selectedParkId}
-          parkName={selectedPark ? `${selectedPark.city.name} / ${selectedPark.name}` : undefined}
-          onSelect={handleGroupSelect}
-        />
-      )}
-    </>
+    </Dialog>
   );
 }

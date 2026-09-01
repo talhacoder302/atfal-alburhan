@@ -6,11 +6,12 @@ import type { CreateCityPayload, ListCitiesParams, UpdateCityPayload } from "@/t
 
 export const CITIES_QUERY_KEY = ["cities"] as const;
 
-export function useCitiesList(params: ListCitiesParams) {
+export function useCitiesList(params: ListCitiesParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...CITIES_QUERY_KEY, params],
     queryFn: () => citiesApi.list(params),
     placeholderData: keepPreviousData,
+    enabled: options?.enabled,
   });
 }
 

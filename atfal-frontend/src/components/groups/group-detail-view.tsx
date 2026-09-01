@@ -54,7 +54,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MoveStudentDialog } from "@/components/students/move-student-dialog";
+import { ChangeGroupDialog } from "@/components/students/change-group-dialog";
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { StudentPickerDialog } from "@/components/students/student-picker-dialog";
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
@@ -757,7 +757,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         groupId={groupId}
       />
       <StudentViewDialog student={viewingStudent} onOpenChange={(open) => !open && setViewingStudent(null)} />
-      <MoveStudentDialog student={movingStudent} onOpenChange={(open) => !open && setMovingStudent(null)} />
+      <ChangeGroupDialog student={movingStudent} onOpenChange={(open) => !open && setMovingStudent(null)} />
       <StudentPickerDialog
         open={assignStudentOpen}
         onOpenChange={setAssignStudentOpen}

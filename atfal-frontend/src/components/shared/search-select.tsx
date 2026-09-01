@@ -1,0 +1,128 @@
+"use client";
+
+import { Combobox } from "@base-ui/react/combobox";
+import { Check, ChevronDown, Loader2, X } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+/**
+ * Generic server-searched combobox: the caller owns fetching (debounced
+ * search -> a small page of results, never the whole collection) and just
+ * hands the current page of items in. Powers CitySelector/ParkSelector/
+ * GroupSelector so every cascading City -> Park -> Group field in the app
+ * shares one search/keyboard/empty/loading implementation.
+ */
+export function SearchSelect<T>({
+  value,
+  onChange,
+  items,
+  isLoading = false,
+  searchValue,
+  onSearchValueChange,
+  getItemId,
+  getItemLabel,
+  placeholder,
+  emptyMessage = "No results found.",
+  disabled = false,
+  disabledMessage,
+  id,
+  ariaInvalid,
+}: {
+  value: T | null;
+  onChange: (value: T | null) => void;
+  items: T[];
+  isLoading?: boolean;
+  searchValue: string;
+  onSearchValueChange: (value: string) => void;
+  getItemId: (item: T) => string;
+  getItemLabel: (item: T) => string;
+  placeholder: string;
+  emptyMessage?: string;
+  disabled?: boolean;
+  /** Shown in place of the field when `disabled` — e.g. "Select a City first". */
+  disabledMessage?: string;
+  id?: string;
+  ariaInvalid?: boolean;
+}) {
+  if (disabled) {
+    return (
+      <div
+        id={id}
+        className="flex h-9 w-full items-center rounded-lg border border-dashed border-input bg-muted/30 px-2.5 text-sm text-muted-foreground"
+      >
+        {disabledMessage ?? placeholder}
+      </div>
+    );
+  }
+
+  return (
+    <Combobox.Root<T>
+      items={items}
+      filter={null}
+      value={value}
+      onValueChange={onChange}
+      inputValue={searchValue}
+      onInputValueChange={onSearchValueChange}
+      isItemEqualToValue={(a, b) => getItemId(a) === getItemId(b)}
+      itemToStringLabel={(item) => (item ? getItemLabel(item) : "")}
+    >
+      <Combobox.InputGroup
+        className={cn(
+          "flex h-9 w-full items-center gap-1 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
+          ariaInvalid && "border-destructive focus-within:ring-destructive/20 dark:border-destructive/50 dark:focus-within:ring-destructive/40"
+        )}
+      >
+        <Combobox.Input
+          id={id}
+          placeholder={value ? getItemLabel(value) : placeholder}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        />
+        {value && !searchValue && (
+          <Combobox.Clear
+            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            aria-label="Clear selection"
+          >
+            <X className="size-3.5" />
+          </Combobox.Clear>
+        )}
+        <Combobox.Icon className="flex shrink-0 items-center justify-center text-muted-foreground">
+          <ChevronDown className="size-4" />
+        </Combobox.Icon>
+      </Combobox.InputGroup>
+
+      <Combobox.Portal>
+        <Combobox.Positioner sideOffset={4} className="isolate z-50 outline-none" align="start">
+          <Combobox.Popup className="w-(--anchor-width) max-h-72 overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
+            <Combobox.Status className="px-2 py-3 text-center text-xs text-muted-foreground empty:m-0 empty:p-0">
+              {isLoading && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Searching...
+                </span>
+              )}
+            </Combobox.Status>
+            {!isLoading && (
+              <Combobox.Empty className="px-2 py-3 text-center text-xs text-muted-foreground empty:m-0 empty:p-0">
+                {emptyMessage}
+              </Combobox.Empty>
+            )}
+            <Combobox.List>
+              {(item: T) => (
+                <Combobox.Item
+                  key={getItemId(item)}
+                  value={item}
+                  className="relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                >
+                  <span className="flex-1 truncate">{getItemLabel(item)}</span>
+                  <Combobox.ItemIndicator className="absolute right-2 flex size-4 items-center justify-center">
+                    <Check className="size-3.5" />
+                  </Combobox.ItemIndicator>
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+}

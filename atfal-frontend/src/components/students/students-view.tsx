@@ -49,15 +49,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatusIndicator } from "@/components/users/status-indicator";
-import { MoveStudentDialog } from "@/components/students/move-student-dialog";
+import { ChangeGroupDialog } from "@/components/students/change-group-dialog";
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
 import { ForbiddenState } from "@/components/shared/forbidden-state";
-import { useCitiesList } from "@/hooks/use-cities";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
+import { GroupSelector, type SelectableGroup } from "@/components/shared/group-selector";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useGroupsList } from "@/hooks/use-groups";
 import { usePermission } from "@/hooks/use-permission";
-import { useParksList } from "@/hooks/use-parks";
 import { useSetStudentStatus, useStudentsList } from "@/hooks/use-students";
 import { ApiError } from "@/lib/api-client";
 import { GENDER_LABELS } from "@/lib/gender";
@@ -80,40 +80,19 @@ export function StudentsView() {
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
-  const [cityFilter, setCityFilter] = useState<string>("all");
-  const [parkFilter, setParkFilter] = useState<string>("all");
-  const [groupFilter, setGroupFilter] = useState<string>("all");
+  const [cityFilter, setCityFilter] = useState<SelectableCity | null>(null);
+  const [parkFilter, setParkFilter] = useState<SelectablePark | null>(null);
+  const [groupFilter, setGroupFilter] = useState<SelectableGroup | null>(null);
   const [statusFilter, setStatusFilter] = useState<StudentsStatusFilter>("all");
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
-
-  const { data: citiesData } = useCitiesList({ limit: 100, sortBy: "name", sortOrder: "asc" });
-  const cities = citiesData?.cities ?? [];
-
-  const { data: parksData } = useParksList({
-    limit: 100,
-    sortBy: "name",
-    sortOrder: "asc",
-    city: cityFilter !== "all" ? cityFilter : undefined,
-  });
-  const parks = parksData?.parks ?? [];
-
-  // Scoping the group dropdown to the selected Park keeps it from ever
-  // listing every group across the whole program at once.
-  const { data: groupsData } = useGroupsList({
-    limit: 100,
-    sortBy: "name",
-    sortOrder: "asc",
-    park: parkFilter !== "all" ? parkFilter : undefined,
-  });
-  const groups = groupsData?.groups ?? [];
 
   const { data, isLoading, isFetching, isError, refetch } = useStudentsList({
     page,
     limit: PAGE_SIZE,
     search: debouncedSearch || undefined,
-    group: groupFilter !== "all" ? groupFilter : undefined,
-    park: groupFilter === "all" && parkFilter !== "all" ? parkFilter : undefined,
+    group: groupFilter ? groupFilter._id : undefined,
+    park: !groupFilter && parkFilter ? parkFilter._id : undefined,
     status: statusFilter,
     sortBy: "name",
     sortOrder: "asc",
@@ -130,30 +109,35 @@ export function StudentsView() {
 
   const hasActiveFilters =
     Boolean(debouncedSearch) ||
-    cityFilter !== "all" ||
-    parkFilter !== "all" ||
-    groupFilter !== "all" ||
+    !!cityFilter ||
+    !!parkFilter ||
+    !!groupFilter ||
     statusFilter !== "all";
 
   const clearFilters = () => {
     setSearchInput("");
-    setCityFilter("all");
-    setParkFilter("all");
-    setGroupFilter("all");
+    setCityFilter(null);
+    setParkFilter(null);
+    setGroupFilter(null);
     setStatusFilter("all");
     setPage(1);
   };
 
-  const handleCityChange = (value: string | null) => {
-    setCityFilter(value ?? "all");
-    setParkFilter("all");
-    setGroupFilter("all");
+  const handleCityChange = (city: SelectableCity | null) => {
+    setCityFilter(city);
+    setParkFilter(null);
+    setGroupFilter(null);
     setPage(1);
   };
 
-  const handleParkChange = (value: string | null) => {
-    setParkFilter(value ?? "all");
-    setGroupFilter("all");
+  const handleParkChange = (park: SelectablePark | null) => {
+    setParkFilter(park);
+    setGroupFilter(null);
+    setPage(1);
+  };
+
+  const handleGroupChange = (group: SelectableGroup | null) => {
+    setGroupFilter(group);
     setPage(1);
   };
 
@@ -223,75 +207,36 @@ export function StudentsView() {
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
-        <Select value={cityFilter} onValueChange={handleCityChange}>
-          <SelectTrigger className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-32">
-            <SelectValue placeholder="All cities">
-              {(value: string | null) => {
-                const match = cities.find((c) => c._id === value);
-                return match ? match.name : "All cities";
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All cities</SelectItem>
-            {cities.map((c) => (
-              <SelectItem key={c._id} value={c._id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full sm:w-32">
+          <CitySelector value={cityFilter} onChange={handleCityChange} activeOnly={false} placeholder="All cities" />
+        </div>
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
-        <Select value={parkFilter} onValueChange={handleParkChange}>
-          <SelectTrigger className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-36">
-            <SelectValue placeholder="All parks">
-              {(value: string | null) => {
-                const match = parks.find((p) => p._id === value);
-                return match ? match.name : "All parks";
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All parks</SelectItem>
-            {parks.map((p) => (
-              <SelectItem key={p._id} value={p._id}>
-                {cityFilter === "all" ? `${p.city.name} / ${p.name}` : p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full sm:w-36">
+          <ParkSelector
+            value={parkFilter}
+            onChange={handleParkChange}
+            cityId={cityFilter?._id}
+            activeOnly={false}
+            placeholder="All parks"
+            disabledMessage="Select a city first"
+          />
+        </div>
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
-        <Select
-          value={groupFilter}
-          onValueChange={(value) => {
-            setGroupFilter(value as string);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
+        <div className="w-full sm:w-40">
+          <GroupSelector
             id="group-filter"
-            className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 sm:w-40"
-          >
-            <SelectValue placeholder="All groups">
-              {(value: string | null) => {
-                const match = groups.find((g) => g._id === value);
-                return match ? match.name : "All groups";
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All groups</SelectItem>
-            {groups.map((g) => (
-              <SelectItem key={g._id} value={g._id}>
-                {parkFilter === "all" ? `${g.park.name} / ${g.name}` : g.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            value={groupFilter}
+            onChange={handleGroupChange}
+            parkId={parkFilter?._id}
+            activeOnly={false}
+            placeholder="All groups"
+            disabledMessage="Select a park first"
+          />
+        </div>
 
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
 
@@ -562,7 +507,7 @@ export function StudentsView() {
         student={formDialog.student}
       />
       <StudentViewDialog student={viewingStudent} onOpenChange={(open) => !open && setViewingStudent(null)} />
-      <MoveStudentDialog student={movingStudent} onOpenChange={(open) => !open && setMovingStudent(null)} />
+      <ChangeGroupDialog student={movingStudent} onOpenChange={(open) => !open && setMovingStudent(null)} />
     </div>
   );
 }

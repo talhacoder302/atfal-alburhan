@@ -165,11 +165,8 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
 
       <StudentFormDialog open={editing} onOpenChange={setEditing} student={student} />
       <ChangeGroupDialog
-        open={changingGroup}
-        onOpenChange={setChangingGroup}
-        studentId={studentId}
-        studentName={student.name}
-        currentGroup={student.group}
+        student={changingGroup ? { _id: student._id, name: student.name, group: student.group } : null}
+        onOpenChange={(open) => !open && setChangingGroup(false)}
       />
     </div>
   );

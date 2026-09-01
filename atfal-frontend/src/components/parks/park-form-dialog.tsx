@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -18,15 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useCitiesList } from "@/hooks/use-cities";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
 import { useCreatePark, useUpdatePark } from "@/hooks/use-parks";
 import { ApiError } from "@/lib/api-client";
 import type { Park } from "@/types/park";
@@ -53,14 +46,7 @@ export function ParkFormDialog({ open, onOpenChange, park, defaultCityId }: Park
   const updateMutation = useUpdatePark();
   const isPending = createMutation.isPending || updateMutation.isPending;
 
-  const { data: citiesData, isLoading: isLoadingCities } = useCitiesList({
-    page: 1,
-    limit: 100,
-    status: "all",
-    sortBy: "name",
-    sortOrder: "asc",
-  });
-  const cities = citiesData?.cities ?? [];
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
 
   const defaultValues: FormValues = {
     name: "",
@@ -73,12 +59,24 @@ export function ParkFormDialog({ open, onOpenChange, park, defaultCityId }: Park
     control,
     handleSubmit,
     reset,
+    setValue,
     setError,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues,
   });
+
+  // Re-seed the City selector on the closed-to-open transition, without doing
+  // it in an effect (adjust state during render, guarded by a prev-open
+  // comparison, per this codebase's pattern).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open && !wasOpen) {
+    setWasOpen(true);
+    setSelectedCity(park ? { _id: park.city._id, name: park.city.name } : null);
+  } else if (!open && wasOpen) {
+    setWasOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -91,6 +89,11 @@ export function ParkFormDialog({ open, onOpenChange, park, defaultCityId }: Park
     updateMutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, park, defaultCityId]);
+
+  const handleCityChange = (city: SelectableCity | null) => {
+    setSelectedCity(city);
+    setValue("city", city?._id ?? "", { shouldValidate: true });
+  };
 
   function handleMutationError(error: unknown) {
     if (error instanceof ApiError) {
@@ -162,32 +165,14 @@ export function ParkFormDialog({ open, onOpenChange, park, defaultCityId }: Park
 
           <div className="space-y-1.5">
             <Label htmlFor="park-city">City</Label>
-            <Controller
-              control={control}
-              name="city"
-              render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  disabled={isPending || isLoadingCities}
-                >
-                  <SelectTrigger id="park-city" className="w-full">
-                    <SelectValue placeholder="Select a city">
-                      {(value: string | null) =>
-                        cities.find((c) => c._id === value)?.name ?? "Select a city"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {cities.map((c) => (
-                      <SelectItem key={c._id} value={c._id}>
-                        {c.name}
-                        {!c.isActive && <span className="text-muted-foreground">(Inactive)</span>}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+            <CitySelector
+              id="park-city"
+              value={selectedCity}
+              onChange={handleCityChange}
+              disabled={isPending}
+              activeOnly={false}
+              placeholder="Search city..."
+              ariaInvalid={!!errors.city}
             />
             {errors.city && <p className="text-xs text-destructive">{errors.city.message}</p>}
           </div>

@@ -28,9 +28,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { ApiError } from "@/lib/api-client";
 import { useCreateActivity, useUpdateActivity } from "@/hooks/use-activities";
-import { usePark, useParksList } from "@/hooks/use-parks";
+import { usePark } from "@/hooks/use-parks";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABELS } from "@/types/activity";
 import type { Activity, ActivityType } from "@/types/activity";
 
@@ -79,7 +81,8 @@ export function ActivityFormDialog({ open, onOpenChange, activity, parkId }: Act
   const updateMutation = useUpdateActivity();
   const isPending = createMutation.isPending || updateMutation.isPending;
 
-  const [selectedParkId, setSelectedParkId] = useState<string>("");
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+  const [selectedPark, setSelectedPark] = useState<SelectablePark | null>(null);
   const [parkError, setParkError] = useState<string | null>(null);
 
   // Re-seed everything whenever the dialog transitions from closed to open,
@@ -88,23 +91,16 @@ export function ActivityFormDialog({ open, onOpenChange, activity, parkId }: Act
   const [wasOpen, setWasOpen] = useState(false);
   if (open && !wasOpen) {
     setWasOpen(true);
-    setSelectedParkId("");
+    setSelectedCity(null);
+    setSelectedPark(null);
     setParkError(null);
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
 
-  const { data: parksData, isLoading: isLoadingParks } = useParksList({
-    status: "active",
-    limit: 100,
-    sortBy: "name",
-    sortOrder: "asc",
-  });
-  const parks = parksData?.parks ?? [];
-
   const { data: fixedParkData } = usePark(!isEdit && parkId ? parkId : undefined);
   const fixedParkName = fixedParkData?.park.name;
-  const selectedParkName = parks.find((p) => p._id === selectedParkId)?.name;
+  const selectedParkName = selectedPark?.name;
 
   const {
     register,
@@ -168,14 +164,20 @@ export function ActivityFormDialog({ open, onOpenChange, activity, parkId }: Act
     toast.error("Something went wrong. Please try again.");
   }
 
-  const handleParkChange = (value: string | null) => {
-    setSelectedParkId(value ?? "");
+  const handleCityChange = (city: SelectableCity | null) => {
+    setSelectedCity(city);
+    setSelectedPark(null);
+    setParkError(null);
+  };
+
+  const handleParkChange = (park: SelectablePark | null) => {
+    setSelectedPark(park);
     setParkError(null);
   };
 
   const onSubmit = (values: FormValues) => {
     if (!isEdit) {
-      const targetPark = parkId ?? selectedParkId;
+      const targetPark = parkId ?? selectedPark?._id;
       if (!targetPark) {
         setParkError("Park is required.");
         return;
@@ -241,30 +243,23 @@ export function ActivityFormDialog({ open, onOpenChange, activity, parkId }: Act
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           {showParkField && (
-            <div className="space-y-1.5">
-              <Label htmlFor="activity-park">Park</Label>
-              <Select
-                value={selectedParkId}
-                onValueChange={handleParkChange}
-                disabled={isPending || isLoadingParks}
-              >
-                <SelectTrigger id="activity-park" className="w-full" aria-invalid={!!parkError}>
-                  <SelectValue placeholder="Select a park">
-                    {(value: string | null) => {
-                      const match = parks.find((p) => p._id === value);
-                      return match ? `${match.city.name} / ${match.name}` : "Select a park";
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {parks.map((p) => (
-                    <SelectItem key={p._id} value={p._id}>
-                      {p.city.name} / {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {parkError && <p className="text-xs text-destructive">{parkError}</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="activity-city">City</Label>
+                <CitySelector id="activity-city" value={selectedCity} onChange={handleCityChange} disabled={isPending} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="activity-park">Park</Label>
+                <ParkSelector
+                  id="activity-park"
+                  value={selectedPark}
+                  onChange={handleParkChange}
+                  cityId={selectedCity?._id}
+                  disabled={isPending}
+                  ariaInvalid={!!parkError}
+                />
+                {parkError && <p className="text-xs text-destructive">{parkError}</p>}
+              </div>
             </div>
           )}
 

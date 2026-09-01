@@ -7,11 +7,12 @@ import type { CreateParkPayload, ListParksParams, UpdateParkPayload } from "@/ty
 
 export const PARKS_QUERY_KEY = ["parks"] as const;
 
-export function useParksList(params: ListParksParams) {
+export function useParksList(params: ListParksParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...PARKS_QUERY_KEY, params],
     queryFn: () => parksApi.list(params),
     placeholderData: keepPreviousData,
+    enabled: options?.enabled,
   });
 }
 

@@ -19,12 +19,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { useClassSessions } from "@/hooks/use-attendance";
 import { useClassesList } from "@/hooks/use-classes";
 import { usePermission } from "@/hooks/use-permission";
-import { useParksList } from "@/hooks/use-parks";
+import { usePark } from "@/hooks/use-parks";
 import { PERMISSIONS } from "@/lib/permissions";
 
 function formatSessionDate(value: string) {
@@ -40,11 +43,24 @@ export function AttendanceView() {
   const searchParams = useSearchParams();
   const hasAccess = usePermission(PERMISSIONS.ATTENDANCE_READ);
 
-  const [parkId, setParkId] = useState(searchParams.get("park") ?? "");
+  const initialParkId = searchParams.get("park") ?? "";
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+  const [selectedPark, setSelectedPark] = useState<SelectablePark | null>(null);
   const [classId, setClassId] = useState(searchParams.get("class") ?? "");
 
-  const { data: parksData } = useParksList({ status: "active", limit: 100, sortBy: "name", sortOrder: "asc" });
-  const parks = parksData?.parks ?? [];
+  // Deep-link support: hydrate City + Park once from a `?park=` query param
+  // (only known as a bare id) without the caller having to preload anything.
+  // Adjust state during render (guarded so it only fires once) rather than in
+  // an effect, per this codebase's pattern.
+  const { data: linkedParkData } = usePark(initialParkId && !selectedPark ? initialParkId : undefined);
+  const [hydratedFromLink, setHydratedFromLink] = useState(false);
+  if (linkedParkData && !selectedPark && !hydratedFromLink) {
+    setHydratedFromLink(true);
+    setSelectedCity({ _id: linkedParkData.park.city._id, name: linkedParkData.park.city.name });
+    setSelectedPark({ _id: linkedParkData.park._id, name: linkedParkData.park.name });
+  }
+
+  const parkId = selectedPark?._id ?? "";
 
   const { data: classesData, isLoading: isLoadingClasses } = useClassesList({
     park: parkId || undefined,
@@ -58,8 +74,14 @@ export function AttendanceView() {
   const { data: sessionsData, isLoading: isLoadingSessions } = useClassSessions(classId || undefined);
   const sessions = sessionsData?.sessions ?? [];
 
-  const handleParkChange = (value: string | null) => {
-    setParkId(value ?? "");
+  const handleCityChange = (city: SelectableCity | null) => {
+    setSelectedCity(city);
+    setSelectedPark(null);
+    setClassId("");
+  };
+
+  const handleParkChange = (park: SelectablePark | null) => {
+    setSelectedPark(park);
     setClassId("");
   };
 
@@ -79,34 +101,23 @@ export function AttendanceView() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Attendance</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Select a Park and Class to manage or review its attendance sessions.
+          Select a City, Park and Class to manage or review its attendance sessions.
         </p>
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
         <div className="flex-1 space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Park</label>
-          <Select value={parkId} onValueChange={handleParkChange}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a park">
-                {(value: string | null) => {
-                  const match = parks.find((p) => p._id === value);
-                  return match ? `${match.city.name} / ${match.name}` : "Select a park";
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {parks.map((p) => (
-                <SelectItem key={p._id} value={p._id}>
-                  {p.city.name} / {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label className="text-xs font-medium text-muted-foreground">City</Label>
+          <CitySelector value={selectedCity} onChange={handleCityChange} />
         </div>
 
         <div className="flex-1 space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Class</label>
+          <Label className="text-xs font-medium text-muted-foreground">Park</Label>
+          <ParkSelector value={selectedPark} onChange={handleParkChange} cityId={selectedCity?._id} />
+        </div>
+
+        <div className="flex-1 space-y-1.5">
+          <Label className="text-xs font-medium text-muted-foreground">Class</Label>
           <Select value={classId} onValueChange={(v) => setClassId(v ?? "")} disabled={!parkId}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder={parkId ? "Select a class" : "Select a park first"}>
@@ -137,7 +148,7 @@ export function AttendanceView() {
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-16 text-center">
           <CalendarCheck className="size-6 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            {parkId ? "Select a class to view its attendance sessions." : "Select a Park and Class to get started."}
+            {parkId ? "Select a class to view its attendance sessions." : "Select a City, Park and Class to get started."}
           </p>
         </div>
       ) : isLoadingSessions ? (

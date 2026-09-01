@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Mail, Search, Trees, User as UserIcon, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, Trees, User as UserIcon, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -27,13 +27,13 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { ApiError } from "@/lib/api-client";
 import { ROLE_DOT_STYLES, ROLES, ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useCreateUser, useUpdateUser } from "@/hooks/use-users";
 import { useAssignedParks, useAssignPark, useRemovePark } from "@/hooks/use-park-admin-assignments";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useParksList } from "@/hooks/use-parks";
 import type { User } from "@/types/user";
 
 const formSchema = z.object({
@@ -317,18 +317,8 @@ function ParkAssignmentSection({ userId }: { userId: string }) {
   const assignMutation = useAssignPark();
   const removeMutation = useRemovePark();
 
-  const [searchInput, setSearchInput] = useState("");
-  const debouncedSearch = useDebouncedValue(searchInput, 300);
-  const { data: parksData, isLoading: isLoadingParks } = useParksList({
-    page: 1,
-    limit: 20,
-    status: "active",
-    search: debouncedSearch || undefined,
-    sortBy: "name",
-    sortOrder: "asc",
-  });
-  const assignedIds = new Set(assignedParks.map((p) => p._id));
-  const candidateParks = (parksData?.parks ?? []).filter((p) => !assignedIds.has(p._id));
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+  const [selectedPark, setSelectedPark] = useState<SelectablePark | null>(null);
 
   function showError(error: unknown) {
     const message =
@@ -379,44 +369,42 @@ function ParkAssignmentSection({ userId }: { userId: string }) {
         </div>
       )}
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search parks to add"
-          className="h-8 pl-8 text-xs"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-        />
-      </div>
-      {searchInput && (
-        <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-md border bg-background p-1">
-          {isLoadingParks ? (
-            <div className="flex items-center justify-center py-3">
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
-            </div>
-          ) : candidateParks.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-muted-foreground">No matching parks.</p>
-          ) : (
-            candidateParks.map((park) => (
-              <button
-                key={park._id}
-                type="button"
-                disabled={assignMutation.isPending}
-                onClick={() => {
-                  assignMutation.mutate(
-                    { userId, park: park._id },
-                    { onSuccess: () => setSearchInput(""), onError: showError }
-                  );
-                }}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted disabled:opacity-50"
-              >
-                <Trees className="size-3.5 text-muted-foreground" />
-                {park.city.name} / {park.name}
-              </button>
-            ))
-          )}
+      <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-1.5">
+        <div className="space-y-1">
+          <Label className="text-[11px] text-muted-foreground">City</Label>
+          <CitySelector value={selectedCity} onChange={(city) => { setSelectedCity(city); setSelectedPark(null); }} />
         </div>
-      )}
+        <div className="space-y-1">
+          <Label className="text-[11px] text-muted-foreground">Park</Label>
+          <ParkSelector
+            value={selectedPark}
+            onChange={setSelectedPark}
+            cityId={selectedCity?._id}
+            excludeParkIds={assignedParks.map((p) => p._id)}
+          />
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          className="h-9"
+          disabled={!selectedPark || assignMutation.isPending}
+          onClick={() => {
+            if (!selectedPark) return;
+            assignMutation.mutate(
+              { userId, park: selectedPark._id },
+              {
+                onSuccess: () => {
+                  setSelectedCity(null);
+                  setSelectedPark(null);
+                },
+                onError: showError,
+              }
+            );
+          }}
+        >
+          {assignMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : "Add"}
+        </Button>
+      </div>
     </div>
   );
 }
