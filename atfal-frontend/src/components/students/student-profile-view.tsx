@@ -87,7 +87,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
   }
 
   const { student } = data;
-  const park = student.group.park;
+  const park = student.group?.park;
 
   return (
     <div className="space-y-6">
@@ -117,7 +117,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
               s/o {student.fatherName} ·{" "}
               {park?.city?.name ? `${park.city.name} / ` : ""}
               {park?.name ? `${park.name} / ` : ""}
-              {student.group.name}
+              {student.group?.name ?? "No group"}
             </p>
           </div>
         </div>

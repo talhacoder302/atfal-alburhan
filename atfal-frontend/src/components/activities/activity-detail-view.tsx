@@ -285,13 +285,20 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             </div>
             <div className="flex items-center justify-between gap-4 py-1 text-sm sm:justify-start">
               <span className="text-muted-foreground">Park</span>
-              <Link
-                href={`/dashboard/cities/${activity.park.city?._id}/parks/${activity.park._id}`}
-                className="ml-auto flex items-center gap-1 font-medium text-brand hover:underline sm:ml-auto"
-              >
-                <Trees className="size-3.5" />
-                {activity.park.name}
-              </Link>
+              {activity.park ? (
+                <Link
+                  href={`/dashboard/cities/${activity.park.city?._id}/parks/${activity.park._id}`}
+                  className="ml-auto flex items-center gap-1 font-medium text-brand hover:underline sm:ml-auto"
+                >
+                  <Trees className="size-3.5" />
+                  {activity.park.name}
+                </Link>
+              ) : (
+                <span className="ml-auto flex items-center gap-1 text-muted-foreground italic sm:ml-auto">
+                  <Trees className="size-3.5" />
+                  No park
+                </span>
+              )}
             </div>
             <div className="flex items-center justify-between gap-4 py-1 text-sm sm:justify-start">
               <span className="text-muted-foreground">Location</span>
@@ -332,19 +339,35 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             </div>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
-              {groups.map((group) => (
-                <Link
-                  key={group._id}
-                  href={`/dashboard/cities/${activity.park.city?._id}/parks/${activity.park._id}/groups/${group._id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors hover:bg-muted/40"
-                >
+              {groups.map((group) => {
+                const groupContent = (
                   <div className="flex items-center gap-2">
                     <FolderKanban className="size-4 text-muted-foreground" />
                     <span className="font-medium">{group.name}</span>
                   </div>
-                  <span className="text-xs text-muted-foreground">{group.participantCount} Atfal</span>
-                </Link>
-              ))}
+                );
+                if (!activity.park) {
+                  return (
+                    <div
+                      key={group._id}
+                      className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+                    >
+                      {groupContent}
+                      <span className="text-xs text-muted-foreground">{group.participantCount} Atfal</span>
+                    </div>
+                  );
+                }
+                return (
+                  <Link
+                    key={group._id}
+                    href={`/dashboard/cities/${activity.park.city?._id}/parks/${activity.park._id}/groups/${group._id}`}
+                    className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors hover:bg-muted/40"
+                  >
+                    {groupContent}
+                    <span className="text-xs text-muted-foreground">{group.participantCount} Atfal</span>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -487,7 +510,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium leading-tight">{participant.student.name}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          s/o {participant.student.fatherName} · {participant.group.name}
+                          s/o {participant.student.fatherName} · {participant.group?.name ?? "Deleted group"}
                         </p>
                       </div>
                     </div>

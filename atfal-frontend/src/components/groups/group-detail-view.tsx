@@ -310,18 +310,28 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const group = groupData.group;
   const murabbi = group.murabbi ?? null;
   const muawins = group.muawins ?? [];
-  const parkId = group.park._id;
+  const parkId = group.park?._id;
 
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          href={`/dashboard/cities/${group.park.city?._id}/parks/${parkId}`}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to {group.park.name}
-        </Link>
+        {parkId ? (
+          <Link
+            href={`/dashboard/cities/${group.park?.city?._id}/parks/${parkId}`}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Back to {group.park?.name}
+          </Link>
+        ) : (
+          <Link
+            href="/dashboard/parks"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Back to Parks
+          </Link>
+        )}
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -335,7 +345,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
               <StatusIndicator active={group.isActive} />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {group.park.name}
+              {group.park?.name ?? "No park"}
               {group.description ? ` · ${group.description}` : ""}
             </p>
           </div>
@@ -703,7 +713,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         open={editingGroup}
         onOpenChange={setEditingGroup}
         group={group}
-        parkId={parkId}
+        parkId={parkId ?? ""}
       />
 
       <UserPickerDialog

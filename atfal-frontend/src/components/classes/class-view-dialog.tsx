@@ -46,8 +46,9 @@ export function ClassViewDialog({ classItem, onOpenChange }: ClassViewDialogProp
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{classItem.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {classItem.park.city?.name ? `${classItem.park.city.name} / ` : ""}
-                  {classItem.park.name}
+                  {classItem.park
+                    ? `${classItem.park.city?.name ? `${classItem.park.city.name} / ` : ""}${classItem.park.name}`
+                    : "No park"}
                 </p>
               </div>
             </div>
@@ -57,7 +58,7 @@ export function ClassViewDialog({ classItem, onOpenChange }: ClassViewDialogProp
                 label="Time"
                 value={`${formatTime(classItem.startTime)} – ${formatTime(classItem.endTime)}`}
               />
-              <DetailRow label="Location" value={classItem.park.name || "—"} />
+              <DetailRow label="Location" value={classItem.park?.name || "—"} />
               <DetailRow label="Scheduled dates" value={classItem.datesCount ?? 0} />
               <DetailRow label="Description" value={classItem.description || "—"} />
               <DetailRow label="Status" value={<StatusIndicator active={classItem.isActive} />} />

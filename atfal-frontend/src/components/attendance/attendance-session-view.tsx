@@ -243,7 +243,7 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
     <div className="space-y-5 pb-24">
       <div>
         <Link
-          href={`/dashboard/attendance?park=${classItem.park._id}&class=${classItem._id}`}
+          href={`/dashboard/attendance?park=${classItem.park?._id ?? ""}&class=${classItem._id}`}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
@@ -258,8 +258,8 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{classItem.name}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {classItem.park.name}
-            {classItem.park.city?.name ? ` · ${classItem.park.city.name}` : ""} ·{" "}
+            {classItem.park?.name ?? "No park"}
+            {classItem.park?.city?.name ? ` · ${classItem.park.city.name}` : ""} ·{" "}
             {formatSessionDate(data.classDate.date)}
           </p>
         </div>

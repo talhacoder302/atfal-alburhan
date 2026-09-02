@@ -1,5 +1,6 @@
 const Group = require(`${__models}/group`);
 const Park = require(`${__models}/park`);
+const Student = require(`${__models}/student`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { getGroupTeam } = require(`${__controller}/groupTeam`);
@@ -264,6 +265,15 @@ exports.deleteGroup = async (req, res) => {
         const group = await Group.findById(req.params.id);
         if (!group) {
             return responseHandler.notFound(res, "Group not found.");
+        }
+
+        const studentsCount = await Student.countDocuments({ group: group._id, isDeleted: { $ne: true } });
+        if (studentsCount > 0) {
+            return responseHandler.validationError(
+                res,
+                ["This group still has atfal assigned to it. Move or remove them before deleting."],
+                "Action not allowed."
+            );
         }
 
         await group.deleteOne();

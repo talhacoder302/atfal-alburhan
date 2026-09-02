@@ -96,7 +96,7 @@ export function ClassFormDialog({ open, onOpenChange, classItem, parkId }: Class
   const { data: fixedParkData } = usePark(!isEdit && parkId ? parkId : undefined);
 
   const locationLabel = isEdit
-    ? activeClass?.park.name
+    ? activeClass?.park?.name
     : parkId
       ? fixedParkData?.park.name
       : selectedPark?.name;

@@ -1,6 +1,9 @@
 const Park = require(`${__models}/park`);
 const City = require(`${__models}/city`);
 const Group = require(`${__models}/group`);
+const Class = require(`${__models}/class`);
+const Activity = require(`${__models}/activity`);
+const ParkAdminAssignment = require(`${__models}/parkAdminAssignment`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { getAccessibleParkIds } = require(`${__utils}/scope`);
@@ -291,7 +294,26 @@ exports.deletePark = async (req, res) => {
             );
         }
 
+        const classesCount = await Class.countDocuments({ park: park._id, isDeleted: { $ne: true } });
+        if (classesCount > 0) {
+            return responseHandler.validationError(
+                res,
+                ["This park still has classes assigned to it. Remove or reassign its classes before deleting."],
+                "Action not allowed."
+            );
+        }
+
+        const activitiesCount = await Activity.countDocuments({ park: park._id, isDeleted: { $ne: true } });
+        if (activitiesCount > 0) {
+            return responseHandler.validationError(
+                res,
+                ["This park still has activities assigned to it. Remove or reassign its activities before deleting."],
+                "Action not allowed."
+            );
+        }
+
         await park.deleteOne();
+        await ParkAdminAssignment.deleteMany({ park: park._id });
         return responseHandler.success(res, {}, "Park deleted successfully.");
     } catch (error) {
         if (error.name === "CastError") {

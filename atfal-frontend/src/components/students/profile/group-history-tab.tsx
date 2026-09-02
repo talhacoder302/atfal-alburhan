@@ -50,7 +50,7 @@ export function GroupHistoryTab({ studentId }: { studentId: string }) {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium leading-tight">{entry.group.name}</p>
+                        <p className="text-sm font-medium leading-tight">{entry.group?.name ?? "Deleted group"}</p>
                         {isCurrent && (
                           <Badge variant="success">Current</Badge>
                         )}
@@ -63,7 +63,7 @@ export function GroupHistoryTab({ studentId }: { studentId: string }) {
                   </div>
                 </div>
               );
-              return cityId ? (
+              return cityId && entry.group ? (
                 <Link
                   key={entry._id ?? index}
                   href={`/dashboard/cities/${cityId}/parks/${entry.park!._id}/groups/${entry.group._id}`}

@@ -33,12 +33,12 @@ export function OverviewTab({ studentId }: { studentId: string }) {
 
   const { student, team, activitiesCount } = profileData;
   const { summary } = analyticsData;
-  const park = student.group.park;
+  const park = student.group?.park;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <StatCard label="Current Park" value={park?.name ?? "—"} icon={Trees} />
-      <StatCard label="Current Group" value={student.group.name} icon={FolderKanban} />
+      <StatCard label="Current Group" value={student.group?.name ?? "—"} icon={FolderKanban} />
       <StatCard label="Murabbi" value={team.murabbi?.name ?? "Not assigned"} icon={GraduationCap} />
       <StatCard
         label="Muawin(s)"

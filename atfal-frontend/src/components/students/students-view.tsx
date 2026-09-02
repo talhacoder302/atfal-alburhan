@@ -375,7 +375,7 @@ export function StudentsView() {
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm">
                         <FolderKanban className="size-3.5 text-muted-foreground" />
-                        {student.group.name}
+                        {student.group?.name ?? <span className="text-muted-foreground italic">No group</span>}
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">

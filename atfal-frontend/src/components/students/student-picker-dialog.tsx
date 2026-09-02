@@ -59,7 +59,7 @@ export function StudentPickerDialog({
     sortOrder: "asc",
   });
 
-  const students = (data?.students ?? []).filter((s) => s.group._id !== excludeGroupId);
+  const students = (data?.students ?? []).filter((s) => s.group?._id !== excludeGroupId);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,7 +110,7 @@ export function StudentPickerDialog({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium leading-tight">{student.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    s/o {student.fatherName} · currently in {student.group.name}
+                    s/o {student.fatherName} · currently in {student.group?.name ?? "no group"}
                   </p>
                 </div>
               </button>

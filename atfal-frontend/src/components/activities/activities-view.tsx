@@ -422,7 +422,7 @@ export function ActivitiesView() {
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm">
                         <Trees className="size-3.5 text-muted-foreground" />
-                        {activity.park.name}
+                        {activity.park?.name ?? <span className="italic">No park</span>}
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(activity.date)}</TableCell>

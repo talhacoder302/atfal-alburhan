@@ -48,8 +48,9 @@ export function StudentViewDialog({ student, onOpenChange }: StudentViewDialogPr
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{student.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {student.group.park?.name ? `${student.group.park.name} / ` : ""}
-                  {student.group.name}
+                  {student.group
+                    ? `${student.group.park?.name ? `${student.group.park.name} / ` : ""}${student.group.name}`
+                    : "No group"}
                 </p>
               </div>
             </div>

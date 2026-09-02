@@ -47,7 +47,7 @@ export function AddParticipantsDialog({ open, onOpenChange, activity }: AddParti
   }
 
   const { data: groupsData } = useGroupsList({
-    park: activity.park._id,
+    park: activity.park?._id,
     status: "active",
     limit: 100,
     sortBy: "name",
@@ -112,7 +112,8 @@ export function AddParticipantsDialog({ open, onOpenChange, activity }: AddParti
         <DialogHeader>
           <DialogTitle>Add participants</DialogTitle>
           <DialogDescription>
-            Select Groups to load their Atfal, or search directly. Only Atfal in {activity.park.name} are eligible.
+            Select Groups to load their Atfal, or search directly.
+            {activity.park ? ` Only Atfal in ${activity.park.name} are eligible.` : ""}
           </DialogDescription>
         </DialogHeader>
 
