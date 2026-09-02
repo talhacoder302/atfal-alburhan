@@ -62,6 +62,7 @@ import {
 import { ActivityFormDialog } from "@/components/activities/activity-form-dialog";
 import { ClassFormDialog } from "@/components/classes/class-form-dialog";
 import { ClassViewDialog } from "@/components/classes/class-view-dialog";
+import { DeleteClassDialog } from "@/components/classes/delete-class-dialog";
 import { DeleteGroupDialog } from "@/components/groups/delete-group-dialog";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { ParkFormDialog } from "@/components/parks/park-form-dialog";
@@ -200,6 +201,7 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
     classItem: null,
   });
   const [viewingClass, setViewingClass] = useState<Class | null>(null);
+  const [deletingClass, setDeletingClass] = useState<Class | null>(null);
 
   const hasActiveClassFilters = Boolean(debouncedClassesSearch) || classesStatusFilter !== "all";
   const clearClassFilters = () => {
@@ -774,6 +776,13 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
                           )}
                           {classItem.isActive ? "Deactivate" : "Activate"}
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => setDeletingClass(classItem)}
+                        >
+                          <Trash2 className="size-4" />
+                          Delete
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -995,6 +1004,7 @@ export function ParkDetailView({ parkId }: { parkId: string }) {
         parkId={parkId}
       />
       <ClassViewDialog classItem={viewingClass} onOpenChange={(open) => !open && setViewingClass(null)} />
+      <DeleteClassDialog classItem={deletingClass} onOpenChange={(open) => !open && setDeletingClass(null)} />
 
       <ActivityFormDialog open={activityFormDialog} onOpenChange={setActivityFormDialog} parkId={parkId} />
     </div>

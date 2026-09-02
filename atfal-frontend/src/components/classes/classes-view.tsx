@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck as ShieldCheckIcon,
   ShieldOff,
+  Trash2,
   Trees,
   X,
 } from "lucide-react";
@@ -47,6 +48,7 @@ import {
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { ClassFormDialog } from "@/components/classes/class-form-dialog";
 import { ClassViewDialog } from "@/components/classes/class-view-dialog";
+import { DeleteClassDialog } from "@/components/classes/delete-class-dialog";
 import { ForbiddenState } from "@/components/shared/forbidden-state";
 import { TableRowsSkeleton } from "@/components/shared/table-rows-skeleton";
 import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
@@ -90,6 +92,7 @@ export function ClassesView() {
     classItem: null,
   });
   const [viewingClass, setViewingClass] = useState<Class | null>(null);
+  const [deletingClass, setDeletingClass] = useState<Class | null>(null);
 
   const hasActiveFilters =
     Boolean(debouncedSearch) || !!cityFilter || !!parkFilter || statusFilter !== "all";
@@ -370,6 +373,13 @@ export function ClassesView() {
                             )}
                             {classItem.isActive ? "Deactivate" : "Activate"}
                           </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => setDeletingClass(classItem)}
+                          >
+                            <Trash2 className="size-4" />
+                            Delete
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -423,6 +433,7 @@ export function ClassesView() {
         classItem={formDialog.classItem}
       />
       <ClassViewDialog classItem={viewingClass} onOpenChange={(open) => !open && setViewingClass(null)} />
+      <DeleteClassDialog classItem={deletingClass} onOpenChange={(open) => !open && setDeletingClass(null)} />
     </div>
   );
 }
