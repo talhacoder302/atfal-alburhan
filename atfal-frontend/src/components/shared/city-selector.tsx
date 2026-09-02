@@ -21,7 +21,7 @@ export function CitySelector({
   onChange,
   disabled = false,
   activeOnly = true,
-  placeholder = "Search city...",
+  placeholder = "Select city...",
   id,
   ariaInvalid,
 }: {
@@ -57,6 +57,7 @@ export function CitySelector({
       getItemId={(c) => c._id}
       getItemLabel={(c) => c.name}
       placeholder={placeholder}
+      searchPlaceholder="Search city..."
       emptyMessage="No cities found."
       disabled={disabled}
       id={id}

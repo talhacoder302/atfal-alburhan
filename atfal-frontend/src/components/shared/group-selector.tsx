@@ -22,7 +22,7 @@ export function GroupSelector({
   parkId,
   disabled = false,
   activeOnly = true,
-  placeholder = "Search group...",
+  placeholder = "Select group...",
   disabledMessage = "Select a park first",
   excludeGroupId,
   id,
@@ -71,6 +71,7 @@ export function GroupSelector({
       getItemId={(g) => g._id}
       getItemLabel={(g) => g.name}
       placeholder={placeholder}
+      searchPlaceholder="Search group..."
       emptyMessage="No groups found."
       disabled={isDisabled}
       disabledMessage={disabledMessage}

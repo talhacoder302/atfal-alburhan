@@ -22,7 +22,7 @@ export function ParkSelector({
   cityId,
   disabled = false,
   activeOnly = true,
-  placeholder = "Search park...",
+  placeholder = "Select park...",
   disabledMessage = "Select a city first",
   excludeParkIds,
   id,
@@ -73,6 +73,7 @@ export function ParkSelector({
       getItemId={(p) => p._id}
       getItemLabel={(p) => p.name}
       placeholder={placeholder}
+      searchPlaceholder="Search park..."
       emptyMessage="No parks found."
       disabled={isDisabled}
       disabledMessage={disabledMessage}
