@@ -16,6 +16,8 @@ function buildQuery(params: ListGroupsParams): string {
   if (params.search) searchParams.set("search", params.search);
   if (params.status && params.status !== "all") searchParams.set("status", params.status);
   if (params.park) searchParams.set("park", params.park);
+  else if (params.city) searchParams.set("city", params.city);
+  if (params.includeTeam) searchParams.set("includeTeam", "true");
   if (params.sortBy) searchParams.set("sortBy", params.sortBy);
   if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);
 

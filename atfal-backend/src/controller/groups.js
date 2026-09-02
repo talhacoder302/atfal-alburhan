@@ -1,17 +1,52 @@
 const Group = require(`${__models}/group`);
 const Park = require(`${__models}/park`);
 const Student = require(`${__models}/student`);
+const GroupMurabbi = require(`${__models}/groupMurabbi`);
+const MurabbiMuawin = require(`${__models}/murabbiMuawin`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
 const { getGroupTeam } = require(`${__controller}/groupTeam`);
-const { getAccessibleParkIds } = require(`${__utils}/scope`);
+const { getAccessibleParkIds, scopeParkFilter } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const MAX_DESCRIPTION_LENGTH = 500;
 const ALLOWED_SORT_FIELDS = ["name", "createdAt", "updatedAt"];
+const USER_TEAM_FIELDS = "name email role isActive";
+
+const GROUP_PARK_POPULATE = {
+    path: "park",
+    select: "name isActive city",
+    populate: { path: "city", select: "name" },
+};
 
 function findByNameCaseInsensitive(name) {
     return new RegExp(`^${escapeRegex(name)}$`, "i");
+}
+
+/** Batch-attaches `murabbi`/`muawins` to a page of lean Group objects via two
+ * grouped queries (never N+1), mirroring activities.js's attachParticipantCounts. */
+async function attachTeams(groups) {
+    if (groups.length === 0) return groups;
+    const ids = groups.map((g) => g._id);
+
+    const [murabbiAssignments, muawinAssignments] = await Promise.all([
+        GroupMurabbi.find({ group: { $in: ids }, isActive: true }).populate("murabbi", USER_TEAM_FIELDS).lean(),
+        MurabbiMuawin.find({ group: { $in: ids }, isActive: true }).populate("muawin", USER_TEAM_FIELDS).lean(),
+    ]);
+
+    const murabbiByGroup = new Map(murabbiAssignments.map((a) => [a.group.toString(), a.murabbi]));
+    const muawinsByGroup = new Map();
+    for (const a of muawinAssignments) {
+        const key = a.group.toString();
+        if (!muawinsByGroup.has(key)) muawinsByGroup.set(key, []);
+        muawinsByGroup.get(key).push(a.muawin);
+    }
+
+    return groups.map((g) => ({
+        ...g,
+        murabbi: murabbiByGroup.get(g._id.toString()) ?? null,
+        muawins: muawinsByGroup.get(g._id.toString()) ?? [],
+    }));
 }
 
 exports.createGroup = async (req, res) => {
@@ -85,7 +120,7 @@ exports.listGroups = async (req, res) => {
     try {
         const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
-        const { search, status, park, sortBy, sortOrder } = req.query;
+        const { search, status, park, city, sortBy, sortOrder, includeTeam } = req.query;
 
         const filter = {};
         if (search && typeof search === "string" && search.trim()) {
@@ -93,22 +128,25 @@ exports.listGroups = async (req, res) => {
         }
         if (status === "active") filter.isActive = true;
         else if (status === "inactive") filter.isActive = false;
-        // Never let a caller-supplied `park` filter override their actual scope —
-        // intersect the two rather than trusting the query param outright.
-        const accessibleParkIds = await getAccessibleParkIds(req.scope);
+
+        let candidateParkIds = null;
         if (park && typeof park === "string") {
-            const withinScope = accessibleParkIds === null || accessibleParkIds.some((id) => id.toString() === park);
-            filter.park = withinScope ? park : { $in: [] };
-        } else if (accessibleParkIds !== null) {
-            filter.park = { $in: accessibleParkIds };
+            candidateParkIds = [park];
+        } else if (city && typeof city === "string") {
+            candidateParkIds = await Park.find({ city }).distinct("_id");
         }
+        // Never let a caller-supplied park/city filter override the caller's
+        // actual scope — intersect the two rather than trusting the query param.
+        const accessibleParkIds = await getAccessibleParkIds(req.scope);
+        const parkFilter = scopeParkFilter(candidateParkIds, accessibleParkIds);
+        if (parkFilter !== null) filter.park = parkFilter;
 
         const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "name";
         const sortDirection = sortOrder === "desc" ? -1 : 1;
 
         const [groups, total] = await Promise.all([
             Group.find(filter)
-                .populate("park", "name isActive")
+                .populate(GROUP_PARK_POPULATE)
                 .sort({ [sortField]: sortDirection })
                 .skip((page - 1) * limit)
                 .limit(limit)
@@ -116,10 +154,12 @@ exports.listGroups = async (req, res) => {
             Group.countDocuments(filter),
         ]);
 
+        const groupsWithTeam = includeTeam === "true" ? await attachTeams(groups) : groups;
+
         return responseHandler.success(
             res,
             {
-                groups,
+                groups: groupsWithTeam,
                 pagination: {
                     page,
                     limit,
@@ -144,11 +184,7 @@ exports.listGroups = async (req, res) => {
 
 exports.getGroup = async (req, res) => {
     try {
-        const group = await Group.findById(req.params.id).populate({
-            path: "park",
-            select: "name isActive city",
-            populate: { path: "city", select: "name" },
-        });
+        const group = await Group.findById(req.params.id).populate(GROUP_PARK_POPULATE);
         if (!group) {
             return responseHandler.notFound(res, "Group not found.");
         }

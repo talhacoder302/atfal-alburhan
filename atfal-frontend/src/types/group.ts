@@ -5,7 +5,6 @@ export type GroupParkRef = {
   _id: string;
   name: string;
   isActive: boolean;
-  /** Only present when fetching a single group (getGroup), not in list responses. */
   city?: { _id: string; name: string };
 };
 
@@ -17,7 +16,8 @@ export type Group = {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-  /** Team fields — only present when fetching a single group (getGroup). */
+  /** Team fields — present when fetching a single group (getGroup), or a list
+   * fetched with `includeTeam: true`. */
   murabbi?: User | null;
   muawins?: User[];
 };
@@ -30,6 +30,11 @@ export type ListGroupsParams = {
   search?: string;
   status?: GroupsStatusFilter;
   park?: string;
+  city?: string;
+  /** Batch-attach each group's current murabbi/muawins (two extra grouped
+   * queries server-side) — off by default so the cascading selectors that
+   * already call this list endpoint stay as light as before. */
+  includeTeam?: boolean;
   sortBy?: "name" | "createdAt";
   sortOrder?: "asc" | "desc";
 };

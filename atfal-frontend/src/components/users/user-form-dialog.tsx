@@ -30,7 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
 import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { ApiError } from "@/lib/api-client";
-import { ROLE_DOT_STYLES, ROLES, ROLE_LABELS } from "@/lib/roles";
+import { ROLE_DOT_STYLES, ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useCreateUser, useUpdateUser } from "@/hooks/use-users";
 import { useAssignedParks, useAssignPark, useRemovePark } from "@/hooks/use-park-admin-assignments";
@@ -50,6 +50,8 @@ type UserFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user?: User | null;
+  /** Role a new user's form starts on — defaults to MURABBI. */
+  defaultRole?: Role;
 };
 
 const DEFAULT_VALUES: FormValues = {
@@ -60,7 +62,7 @@ const DEFAULT_VALUES: FormValues = {
   password: "",
 };
 
-export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps) {
+export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFormDialogProps) {
   const isEdit = !!user;
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
@@ -99,12 +101,12 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             isActive: user.isActive,
             password: "",
           }
-        : DEFAULT_VALUES
+        : { ...DEFAULT_VALUES, role: defaultRole ?? DEFAULT_VALUES.role }
     );
     createMutation.reset();
     updateMutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, user]);
+  }, [open, user, defaultRole]);
 
   function handleMutationError(error: unknown) {
     if (error instanceof ApiError) {

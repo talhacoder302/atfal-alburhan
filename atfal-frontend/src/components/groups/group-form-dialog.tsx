@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { ApiError } from "@/lib/api-client";
 import { useCreateGroup, useUpdateGroup } from "@/hooks/use-groups";
 import type { Group } from "@/types/group";
@@ -36,16 +38,35 @@ type GroupFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   group?: Group | null;
-  parkId: string;
+  /** When set, the group is created directly into this Park and the Park field is hidden. */
+  parkId?: string;
 };
 
 const DEFAULT_VALUES: FormValues = { name: "", description: "", isActive: true };
 
 export function GroupFormDialog({ open, onOpenChange, group, parkId }: GroupFormDialogProps) {
   const isEdit = !!group;
+  const showParkField = !isEdit && !parkId;
   const createMutation = useCreateGroup();
   const updateMutation = useUpdateGroup();
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+  const [selectedPark, setSelectedPark] = useState<SelectablePark | null>(null);
+  const [parkError, setParkError] = useState<string | null>(null);
+
+  // Re-seed the picker whenever the dialog transitions from closed to open,
+  // without doing it in an effect (adjust state during render, guarded by a
+  // prev-open comparison, per this codebase's pattern).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open && !wasOpen) {
+    setWasOpen(true);
+    setSelectedCity(null);
+    setSelectedPark(null);
+    setParkError(null);
+  } else if (!open && wasOpen) {
+    setWasOpen(false);
+  }
 
   const {
     register,
@@ -71,10 +92,23 @@ export function GroupFormDialog({ open, onOpenChange, group, parkId }: GroupForm
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, group]);
 
+  const handleCityChange = (city: SelectableCity | null) => {
+    setSelectedCity(city);
+    setSelectedPark(null);
+    setParkError(null);
+  };
+
+  const handleParkChange = (park: SelectablePark | null) => {
+    setSelectedPark(park);
+    setParkError(null);
+  };
+
   function handleMutationError(error: unknown) {
     if (error instanceof ApiError) {
       const message = error.errors?.length ? error.errors.join(" ") : error.message;
-      if (error.errors?.some((e) => e.toLowerCase().includes("name"))) {
+      if (error.errors?.some((e) => e.toLowerCase().includes("park"))) {
+        setParkError(message);
+      } else if (error.errors?.some((e) => e.toLowerCase().includes("name"))) {
         setError("name", { message });
       }
       toast.error(message);
@@ -85,11 +119,16 @@ export function GroupFormDialog({ open, onOpenChange, group, parkId }: GroupForm
 
   const onSubmit = (values: FormValues) => {
     if (!isEdit) {
+      const targetPark = parkId ?? selectedPark?._id;
+      if (!targetPark) {
+        setParkError("Park is required.");
+        return;
+      }
       createMutation.mutate(
         {
           name: values.name.trim(),
           description: values.description?.trim() || undefined,
-          park: parkId,
+          park: targetPark,
           isActive: values.isActive,
         },
         {
@@ -124,11 +163,36 @@ export function GroupFormDialog({ open, onOpenChange, group, parkId }: GroupForm
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit group" : "Add group"}</DialogTitle>
           <DialogDescription>
-            {isEdit ? "Update this group's details." : "Create a new group in this park."}
+            {isEdit
+              ? "Update this group's details."
+              : parkId
+                ? "Create a new group in this park."
+                : "Create a new group — pick which City and Park it belongs to."}
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          {showParkField && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="group-city">City</Label>
+                <CitySelector id="group-city" value={selectedCity} onChange={handleCityChange} disabled={isPending} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="group-park">Park</Label>
+                <ParkSelector
+                  id="group-park"
+                  value={selectedPark}
+                  onChange={handleParkChange}
+                  cityId={selectedCity?._id}
+                  disabled={isPending}
+                  ariaInvalid={!!parkError}
+                />
+                {parkError && <p className="text-xs text-destructive">{parkError}</p>}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="group-name">Group name</Label>
             <div className="relative">
