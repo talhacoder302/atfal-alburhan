@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Plus,
   RefreshCw,
   Search,
   Trees,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { ParkFormDialog } from "@/components/parks/park-form-dialog";
 import { TableRowsSkeleton } from "@/components/shared/table-rows-skeleton";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermission } from "@/hooks/use-permission";
@@ -52,6 +54,7 @@ export function ParksView() {
   const [cityFilter, setCityFilter] = useState<SelectableCity | null>(null);
   const [statusFilter, setStatusFilter] = useState<ParksStatusFilter>("all");
   const debouncedSearch = useDebouncedValue(searchInput, 350);
+  const [formDialogOpen, setFormDialogOpen] = useState(false);
 
   const { data, isLoading, isFetching, isError, refetch } = useParksList({
     page,
@@ -92,9 +95,15 @@ export function ParksView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Parks</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">Parks you have access to.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Parks</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">Parks you have access to.</p>
+        </div>
+        <Button onClick={() => setFormDialogOpen(true)} className="shadow-sm">
+          <Plus className="size-4" />
+          Add park
+        </Button>
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
@@ -202,17 +211,22 @@ export function ParksView() {
                       </div>
                       <div className="space-y-1">
                         <p className="text-sm font-medium">
-                          {hasActiveFilters ? "No matching parks" : "No parks available"}
+                          {hasActiveFilters ? "No matching parks" : "No parks yet"}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {hasActiveFilters
                             ? "Try adjusting your search or filters."
-                            : "You don't have access to any parks yet."}
+                            : "Get started by adding your first park."}
                         </p>
                       </div>
-                      {hasActiveFilters && (
+                      {hasActiveFilters ? (
                         <Button variant="outline" size="sm" onClick={clearFilters}>
                           Clear filters
+                        </Button>
+                      ) : (
+                        <Button size="sm" onClick={() => setFormDialogOpen(true)}>
+                          <Plus className="size-4" />
+                          Add park
                         </Button>
                       )}
                     </div>
@@ -287,6 +301,8 @@ export function ParksView() {
           </div>
         </div>
       )}
+
+      <ParkFormDialog open={formDialogOpen} onOpenChange={setFormDialogOpen} />
     </div>
   );
 }
