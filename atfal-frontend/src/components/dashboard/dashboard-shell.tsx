@@ -99,7 +99,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard/attendance", label: "Attendance", icon: CalendarCheck, requiredPermission: PERMISSIONS.ATTENDANCE_READ },
       { href: "/dashboard/activities", label: "Activities", icon: Activity, requiredPermission: PERMISSIONS.ACTIVITIES_READ },
-      { href: "/dashboard/reports", label: "Reports", icon: BarChart3, requiredPermission: PERMISSIONS.ANALYTICS_READ },
+      { href: "/dashboard/reports", label: "Reports", icon: BarChart3, requiredPermission: PERMISSIONS.REPORTS_READ },
     ],
   },
 ];
@@ -113,6 +113,7 @@ const IMPLEMENTED_HREFS = new Set([
   "/dashboard/classes",
   "/dashboard/attendance",
   "/dashboard/activities",
+  "/dashboard/reports",
 ]);
 
 function isNavItemActive(pathname: string, href: string) {

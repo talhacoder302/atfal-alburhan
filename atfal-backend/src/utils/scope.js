@@ -79,6 +79,24 @@ function scopeParkFilter(candidateParkIds, accessibleParkIds) {
     return { $in: candidateParkIds.filter((id) => allowedSet.has(id.toString())) };
 }
 
+/**
+ * Group-level mirror of `scopeParkFilter` — combines a query's own requested
+ * group restriction (`candidateGroupIds`, or `null` for "no restriction
+ * requested") with the caller's actual scope, so a caller-supplied filter can
+ * only ever narrow their access, never widen it. Returns a Mongo filter value
+ * to assign to the `group` field, or `null` if no filter is needed at all.
+ */
+function scopeGroupFilter(candidateGroupIds, accessibleGroupIds) {
+    if (accessibleGroupIds === null) {
+        return candidateGroupIds === null ? null : { $in: candidateGroupIds };
+    }
+    if (candidateGroupIds === null) {
+        return { $in: accessibleGroupIds };
+    }
+    const allowedSet = new Set(accessibleGroupIds.map((id) => id.toString()));
+    return { $in: candidateGroupIds.filter((id) => allowedSet.has(id.toString())) };
+}
+
 async function canAccessPark(scope, parkId) {
     if (!parkId) return false;
     const ids = await getAccessibleParkIds(scope);
@@ -125,6 +143,7 @@ module.exports = {
     getAccessibleParkIds,
     getAccessibleGroupIds,
     scopeParkFilter,
+    scopeGroupFilter,
     canAccessPark,
     canAccessGroup,
     resolveParkOfGroup,

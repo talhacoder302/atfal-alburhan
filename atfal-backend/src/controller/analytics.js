@@ -11,27 +11,10 @@ const { ROLES } = require(`${__utils}/roles`);
 const GroupMurabbi = require(`${__models}/groupMurabbi`);
 const MurabbiMuawin = require(`${__models}/murabbiMuawin`);
 const { getAccessibleParkIds, getAccessibleGroupIds } = require(`${__utils}/scope`);
+const { resolveDateRange, getStatusSummary } = require(`${__utils}/reportStats`);
 
 const RECENT_SESSIONS_LIMIT = 8;
 const GROUP_COMPARISON_LIMIT = 8;
-
-/**
- * Optional ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD -> a Mongo date range, or
- * null when neither is given (meaning "all-time", no filter).
- */
-function resolveDateRange(query) {
-    const { startDate, endDate } = query || {};
-    const range = {};
-    if (typeof startDate === "string" && startDate) {
-        const start = new Date(`${startDate}T00:00:00.000`);
-        if (!Number.isNaN(start.getTime())) range.$gte = start;
-    }
-    if (typeof endDate === "string" && endDate) {
-        const end = new Date(`${endDate}T23:59:59.999`);
-        if (!Number.isNaN(end.getTime())) range.$lte = end;
-    }
-    return Object.keys(range).length ? range : null;
-}
 
 /**
  * Resolves a date range into the concrete set of ClassDate ids it covers, so
@@ -42,24 +25,6 @@ function resolveDateRange(query) {
 async function getClassDateIdsForRange(range) {
     if (!range) return undefined;
     return ClassDate.find({ date: range }).distinct("_id");
-}
-
-/** Attendance docs only ever exist once a session has actually been taken, so
- * matching against the Attendance collection (never ClassDate directly) is what
- * keeps un-taken / future sessions out of every calculation for free. */
-async function getStatusSummary(matchStage) {
-    const results = await Attendance.aggregate([{ $match: matchStage }, { $group: { _id: "$status", count: { $sum: 1 } } }]);
-    let present = 0;
-    let absent = 0;
-    let leave = 0;
-    for (const r of results) {
-        if (r._id === "PRESENT") present = r.count;
-        else if (r._id === "ABSENT") absent = r.count;
-        else if (r._id === "LEAVE") leave = r.count;
-    }
-    const totalSessions = present + absent + leave;
-    const percentage = totalSessions > 0 ? Math.round((present / totalSessions) * 1000) / 10 : 0;
-    return { present, absent, leave, totalSessions, percentage };
 }
 
 /** Per-day present/absent/leave/percentage trend, via a single aggregation

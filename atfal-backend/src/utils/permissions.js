@@ -16,6 +16,7 @@ const PERMISSIONS = Object.freeze({
     ACTIVITIES_READ: "activities.read",
     ACTIVITIES_MANAGE: "activities.manage",
     ANALYTICS_READ: "analytics.read",
+    REPORTS_READ: "reports.read",
     USERS_READ: "users.read",
     USERS_MANAGE: "users.manage",
 });
@@ -43,18 +44,21 @@ const ROLE_PERMISSIONS = Object.freeze({
         PERMISSIONS.ACTIVITIES_READ,
         PERMISSIONS.ACTIVITIES_MANAGE,
         PERMISSIONS.ANALYTICS_READ,
+        PERMISSIONS.REPORTS_READ,
     ],
     [ROLES.MURABBI]: [
         PERMISSIONS.GROUPS_READ,
         PERMISSIONS.ATFAL_READ,
         PERMISSIONS.CLASSES_READ,
         PERMISSIONS.ATTENDANCE_READ,
+        PERMISSIONS.REPORTS_READ,
     ],
     [ROLES.MUAWIN]: [
         PERMISSIONS.GROUPS_READ,
         PERMISSIONS.ATFAL_READ,
         PERMISSIONS.CLASSES_READ,
         PERMISSIONS.ATTENDANCE_READ,
+        PERMISSIONS.REPORTS_READ,
     ],
     // Foundation only — no permissions granted yet, per brief.
     [ROLES.ADMIN_TEAM]: [],
