@@ -36,7 +36,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -48,6 +47,7 @@ import {
 import { DeleteUserDialog } from "@/components/users/delete-user-dialog";
 import { RoleBadge } from "@/components/users/role-badge";
 import { StatusIndicator } from "@/components/users/status-indicator";
+import { TableRowsSkeleton } from "@/components/shared/table-rows-skeleton";
 import { UserAvatar } from "@/components/users/user-avatar";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { UserViewDialog } from "@/components/users/user-view-dialog";
@@ -146,10 +146,10 @@ export function UsersView() {
   const pagination = data?.pagination;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Users</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Manage application users, roles, and access.
           </p>
@@ -160,7 +160,7 @@ export function UsersView() {
         </Button>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
         <div className="relative flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -258,55 +258,31 @@ export function UsersView() {
         </Alert>
       ) : (
         <div
-          className={`overflow-hidden rounded-xl border bg-card shadow-sm transition-opacity ${
+          className={`overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm transition-opacity ${
             isFetching && !isLoading ? "opacity-60" : ""
           }`}
         >
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Name
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Role
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Status
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Created
                 </TableHead>
-                <TableHead className="h-10 w-12" />
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <TableRow key={i} className="hover:bg-transparent">
-                    <TableCell className="py-3.5">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="size-9 shrink-0 rounded-full" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-3.5 w-32" />
-                          <Skeleton className="h-3 w-40" />
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-5 w-20 rounded-md" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-20" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="ml-auto size-7 rounded-md" />
-                    </TableCell>
-                  </TableRow>
-                ))
+                <TableRowsSkeleton rows={6} columns={5} />
               ) : users.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={5} className="h-72 text-center">

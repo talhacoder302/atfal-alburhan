@@ -117,7 +117,7 @@ export function LoginView() {
 
       <div className="flex flex-col items-center justify-center gap-8 p-6 sm:p-10">
         <div className="flex items-center gap-2.5 lg:hidden">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 ring-1 ring-emerald-600/20 dark:text-emerald-400">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-brand/10 text-brand ring-1 ring-brand/20">
             <ShieldCheck className="size-5" />
           </div>
           <span className="text-lg font-semibold tracking-tight">

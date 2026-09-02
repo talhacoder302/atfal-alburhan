@@ -91,7 +91,7 @@ function SuperAdminOverview() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="border-border/60 shadow-none">
+        <Card>
           <CardHeader>
             <CardTitle>Attendance trend</CardTitle>
           </CardHeader>
@@ -104,7 +104,7 @@ function SuperAdminOverview() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 shadow-none">
+        <Card>
           <CardHeader>
             <CardTitle>Present vs Absent vs Leave</CardTitle>
           </CardHeader>
@@ -122,7 +122,7 @@ function SuperAdminOverview() {
         </Card>
       </div>
 
-      <Card className="border-border/60 shadow-none">
+      <Card>
         <CardHeader>
           <CardTitle>Group attendance comparison</CardTitle>
         </CardHeader>
@@ -135,7 +135,7 @@ function SuperAdminOverview() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/60 shadow-none">
+      <Card>
         <CardHeader>
           <CardTitle>Recent attendance sessions</CardTitle>
         </CardHeader>
@@ -174,15 +174,15 @@ function SuperAdminOverview() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 text-sm">
-                    <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                    <span className="flex items-center gap-1.5 text-success">
                       <CheckCircle2 className="size-3.5" />
                       {session.present}
                     </span>
-                    <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                    <span className="flex items-center gap-1.5 text-destructive">
                       <XCircle className="size-3.5" />
                       {session.absent}
                     </span>
-                    <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                    <span className="flex items-center gap-1.5 text-warning">
                       <UserMinus className="size-3.5" />
                       {session.leave}
                     </span>
@@ -215,7 +215,7 @@ export function DashboardHome() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Welcome back, {user.name.split(" ")[0]}
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
@@ -229,7 +229,7 @@ export function DashboardHome() {
         <>
           <SuperAdminOverview />
 
-          <Card className="border-border/60 shadow-none">
+          <Card>
             <CardContent className="flex flex-col items-start gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
@@ -264,7 +264,7 @@ export function DashboardHome() {
             <StatCard label="Member since" value={memberSince} icon={CalendarDays} />
           </div>
 
-          <Card className="border-dashed border-border/60 bg-transparent shadow-none">
+          <Card className="border-dashed bg-transparent shadow-none">
             <CardContent className="px-5 py-7 text-center">
               <p className="text-sm text-muted-foreground">
                 Program management modules will appear here as more roles get access in

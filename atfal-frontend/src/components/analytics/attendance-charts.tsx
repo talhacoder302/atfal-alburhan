@@ -19,7 +19,7 @@ import type { AttendanceTrendPoint, GroupComparisonEntry } from "@/types/analyti
 
 const COLOR_PRESENT = "var(--success)";
 const COLOR_ABSENT = "var(--destructive)";
-const COLOR_LEAVE = "#f59e0b";
+const COLOR_LEAVE = "var(--warning)";
 const COLOR_BRAND = "var(--brand)";
 
 function EmptyChartState({ label }: { label: string }) {

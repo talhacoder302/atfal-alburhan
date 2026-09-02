@@ -110,7 +110,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
           </Avatar>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{student.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{student.name}</h1>
               <StatusIndicator active={student.isActive} />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">

@@ -106,7 +106,7 @@ export function SearchSelect<T>({
 
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} className="isolate z-50 outline-none" align="start">
-          <Combobox.Popup className="w-(--anchor-width) max-h-80 overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
+          <Combobox.Popup className="w-(--anchor-width) max-h-80 overflow-hidden rounded-lg border border-border/60 bg-popover text-popover-foreground shadow-md">
             <Combobox.InputGroup className="flex items-center gap-1.5 border-b px-2.5">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <Combobox.Input

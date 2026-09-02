@@ -15,7 +15,7 @@ export function StatusIndicator({
           active ? "bg-success" : "bg-muted-foreground/40"
         )}
       />
-      <span className={active ? "text-foreground" : "text-muted-foreground"}>
+      <span className={active ? "font-medium text-foreground" : "text-muted-foreground"}>
         {active ? "Active" : "Inactive"}
       </span>
     </span>

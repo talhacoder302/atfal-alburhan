@@ -331,7 +331,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{group.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{group.name}</h1>
               <StatusIndicator active={group.isActive} />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -357,7 +357,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-5 shadow-sm">
+      <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Murabbi</h2>
@@ -397,7 +397,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         )}
       </div>
 
-      <div className="rounded-xl border bg-card p-5 shadow-sm">
+      <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Muawin</h2>
@@ -485,7 +485,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         </CardContent>
       </Card>
 
-      <div className="rounded-xl border bg-card p-5 shadow-sm">
+      <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold tracking-tight">

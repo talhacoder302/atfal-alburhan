@@ -8,9 +8,9 @@ export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus, string> = {
   LEAVE: "Leave",
 };
 
-/** Low-saturation per-status accent for badges/buttons, matching this app's role-color convention. */
+/** Low-saturation per-status accent for badges/buttons, drawn from the app's semantic color tokens. */
 export const ATTENDANCE_STATUS_BADGE_STYLES: Record<AttendanceStatus, string> = {
-  PRESENT: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300 dark:ring-emerald-400/30",
-  ABSENT: "bg-rose-500/10 text-rose-700 ring-rose-500/25 dark:text-rose-300 dark:ring-rose-400/30",
-  LEAVE: "bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300 dark:ring-amber-400/30",
+  PRESENT: "bg-success/10 text-success ring-success/25",
+  ABSENT: "bg-destructive/10 text-destructive ring-destructive/25",
+  LEAVE: "bg-warning/10 text-warning ring-warning/25",
 };

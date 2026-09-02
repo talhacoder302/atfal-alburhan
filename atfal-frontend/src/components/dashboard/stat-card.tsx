@@ -12,7 +12,7 @@ export function StatCard({
   icon: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <Card className="border-border/60 shadow-none">
+    <Card>
       <CardContent className="flex items-center justify-between gap-4 px-5 py-4">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{label}</p>

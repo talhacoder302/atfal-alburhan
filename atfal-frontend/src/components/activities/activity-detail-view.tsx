@@ -236,7 +236,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{activity.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{activity.name}</h1>
               <StatusIndicator active={activity.isActive} />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">

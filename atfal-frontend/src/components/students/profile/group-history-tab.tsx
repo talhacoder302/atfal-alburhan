@@ -31,7 +31,7 @@ export function GroupHistoryTab({ studentId }: { studentId: string }) {
         records stay with the group they were recorded under, even after a move.
       </p>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm">
         {history.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
             <History className="size-6 text-muted-foreground" />
@@ -52,9 +52,7 @@ export function GroupHistoryTab({ studentId }: { studentId: string }) {
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium leading-tight">{entry.group.name}</p>
                         {isCurrent && (
-                          <Badge className="bg-emerald-500/10 text-emerald-700 ring-1 ring-emerald-500/25 dark:text-emerald-300 dark:ring-emerald-400/30">
-                            Current
-                          </Badge>
+                          <Badge variant="success">Current</Badge>
                         )}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">{entry.park?.name ?? "—"}</p>

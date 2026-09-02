@@ -43,7 +43,7 @@ export function ActivitiesTab({ studentId }: { studentId: string }) {
       <p className="text-sm text-muted-foreground">Based on the existing Activities participation system.</p>
 
       <div
-        className={`overflow-hidden rounded-xl border bg-card shadow-sm transition-opacity ${
+        className={`overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm transition-opacity ${
           isFetching && !isLoading ? "opacity-60" : ""
         }`}
       >
@@ -56,19 +56,19 @@ export function ActivitiesTab({ studentId }: { studentId: string }) {
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Activity
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Type
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Date
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Park
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Status
                 </TableHead>
               </TableRow>

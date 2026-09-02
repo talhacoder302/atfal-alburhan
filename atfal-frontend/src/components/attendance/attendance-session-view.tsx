@@ -62,9 +62,9 @@ function formatSessionDate(value: string) {
 }
 
 const STATUS_BUTTON_STYLES: Record<AttendanceStatus, string> = {
-  PRESENT: "data-[active=true]:bg-emerald-600 data-[active=true]:text-white data-[active=true]:border-emerald-600",
-  ABSENT: "data-[active=true]:bg-rose-600 data-[active=true]:text-white data-[active=true]:border-rose-600",
-  LEAVE: "data-[active=true]:bg-amber-500 data-[active=true]:text-white data-[active=true]:border-amber-500",
+  PRESENT: "data-[active=true]:bg-success data-[active=true]:text-success-foreground data-[active=true]:border-success",
+  ABSENT: "data-[active=true]:bg-destructive data-[active=true]:text-white data-[active=true]:border-destructive",
+  LEAVE: "data-[active=true]:bg-warning data-[active=true]:text-warning-foreground data-[active=true]:border-warning",
 };
 
 export function AttendanceSessionView({ classDateId }: { classDateId: string }) {
@@ -256,7 +256,7 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
           <CalendarDays className="size-5" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{classItem.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{classItem.name}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {classItem.park.name}
             {classItem.park.city?.name ? ` · ${classItem.park.city.name}` : ""} ·{" "}
@@ -267,13 +267,13 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <SummaryCard label="Total Atfal" value={draftSummary.total} icon={UsersIcon} />
-        <SummaryCard label="Present" value={draftSummary.present} icon={CheckCircle2} tone="emerald" />
-        <SummaryCard label="Absent" value={draftSummary.absent} icon={XCircle} tone="rose" />
-        <SummaryCard label="Leave" value={draftSummary.leave} icon={UserMinus} tone="amber" />
+        <SummaryCard label="Present" value={draftSummary.present} icon={CheckCircle2} tone="success" />
+        <SummaryCard label="Absent" value={draftSummary.absent} icon={XCircle} tone="destructive" />
+        <SummaryCard label="Leave" value={draftSummary.leave} icon={UserMinus} tone="warning" />
         <SummaryCard label="Attendance %" value={`${draftSummary.percentage}%`} icon={UserCheck} />
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-1.5 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -334,7 +334,7 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card p-3 shadow-sm">
         <span className="text-xs font-medium text-muted-foreground">Bulk actions:</span>
         <Button variant="outline" size="sm" onClick={() => setStatusFor(visibleIds, "PRESENT")}>
           Mark all Present
@@ -370,11 +370,11 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-10 w-10">
+              <TableHead className="w-10">
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
@@ -383,16 +383,16 @@ export function AttendanceSessionView({ classDateId }: { classDateId: string }) 
                   aria-label="Select all visible"
                 />
               </TableHead>
-              <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Student
               </TableHead>
-              <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Group
               </TableHead>
-              <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Status
               </TableHead>
-              <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Remarks
               </TableHead>
             </TableRow>
@@ -501,18 +501,18 @@ function SummaryCard({
   label: string;
   value: string | number;
   icon: React.ComponentType<{ className?: string }>;
-  tone?: "emerald" | "rose" | "amber";
+  tone?: "success" | "destructive" | "warning";
 }) {
   const toneClass =
-    tone === "emerald"
-      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-      : tone === "rose"
-        ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-        : tone === "amber"
-          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+    tone === "success"
+      ? "bg-success/10 text-success"
+      : tone === "destructive"
+        ? "bg-destructive/10 text-destructive"
+        : tone === "warning"
+          ? "bg-warning/10 text-warning"
           : "bg-brand/10 text-brand";
   return (
-    <div className="rounded-xl border bg-card p-3.5 shadow-sm">
+    <div className="rounded-xl border border-border/60 bg-card p-3.5 shadow-sm">
       <div className="flex items-center gap-2">
         <div className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", toneClass)}>
           <Icon className="size-3.5" />

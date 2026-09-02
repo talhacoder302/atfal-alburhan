@@ -77,7 +77,7 @@ export function AttendanceTab({ studentId }: { studentId: string }) {
         <StatCard label="Leave" value={summary.leave} icon={UserMinus} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm">
         <div className="flex items-center justify-between border-b px-5 py-4">
           <h3 className="text-sm font-semibold">Attendance history</h3>
           <Select value={statusFilter} onValueChange={(value) => setStatusFilter((value as AttendanceStatus | "all") ?? "all")}>
@@ -109,16 +109,16 @@ export function AttendanceTab({ studentId }: { studentId: string }) {
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Date
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Class
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Park
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Status
                 </TableHead>
               </TableRow>

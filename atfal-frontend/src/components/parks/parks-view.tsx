@@ -25,7 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -36,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { StatusIndicator } from "@/components/users/status-indicator";
 import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
+import { TableRowsSkeleton } from "@/components/shared/table-rows-skeleton";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermission } from "@/hooks/use-permission";
 import { useParksList } from "@/hooks/use-parks";
@@ -91,13 +91,13 @@ export function ParksView() {
   const pagination = data?.pagination;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Parks</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Parks</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">Parks you have access to.</p>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
         <div className="relative flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -169,48 +169,30 @@ export function ParksView() {
         </Alert>
       ) : (
         <div
-          className={`overflow-hidden rounded-xl border bg-card shadow-sm transition-opacity ${
+          className={`overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm transition-opacity ${
             isFetching && !isLoading ? "opacity-60" : ""
           }`}
         >
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Name
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   City
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Groups
                 </TableHead>
-                <TableHead className="h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Status
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i} className="hover:bg-transparent">
-                    <TableCell className="py-3.5">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="size-9 shrink-0 rounded-lg" />
-                        <Skeleton className="h-3.5 w-32" />
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-24" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
-                  </TableRow>
-                ))
+                <TableRowsSkeleton rows={5} columns={4} avatarShape="square" actionColumn={false} />
               ) : parks.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={4} className="h-64 text-center">

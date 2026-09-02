@@ -34,9 +34,9 @@ export const PARTICIPANT_STATUS_LABELS: Record<ParticipantStatus, string> = {
 
 /** Low-saturation per-status accent, matching the Class Attendance badge convention. */
 export const PARTICIPANT_STATUS_BADGE_STYLES: Record<ParticipantStatus, string> = {
-  REGISTERED: "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300 dark:ring-sky-400/30",
-  ATTENDED: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300 dark:ring-emerald-400/30",
-  ABSENT: "bg-rose-500/10 text-rose-700 ring-rose-500/25 dark:text-rose-300 dark:ring-rose-400/30",
+  REGISTERED: "bg-info/10 text-info ring-info/25",
+  ATTENDED: "bg-success/10 text-success ring-success/25",
+  ABSENT: "bg-destructive/10 text-destructive ring-destructive/25",
 };
 
 export type ActivityParkRef = {

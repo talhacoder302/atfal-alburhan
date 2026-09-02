@@ -97,15 +97,15 @@ export function AttendanceView() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Attendance</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Select a City, Park and Class to manage or review its attendance sessions.
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm sm:flex-row sm:items-center">
         <div className="flex-1 space-y-1.5">
           <Label className="text-xs font-medium text-muted-foreground">City</Label>
           <CitySelector value={selectedCity} onChange={handleCityChange} />
@@ -170,7 +170,7 @@ export function AttendanceView() {
             <Link
               key={session.classDate._id}
               href={`/dashboard/attendance/sessions/${session.classDate._id}`}
-              className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-center gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
@@ -184,15 +184,15 @@ export function AttendanceView() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-sm">
-                <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                <span className="flex items-center gap-1.5 text-success">
                   <CheckCircle2 className="size-3.5" />
                   {session.summary.present}
                 </span>
-                <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                <span className="flex items-center gap-1.5 text-destructive">
                   <XCircle className="size-3.5" />
                   {session.summary.absent}
                 </span>
-                <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                <span className="flex items-center gap-1.5 text-warning">
                   <UserMinus className="size-3.5" />
                   {session.summary.leave}
                 </span>
