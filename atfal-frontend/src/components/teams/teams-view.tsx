@@ -258,7 +258,12 @@ export function TeamsView() {
                       </TableCell>
                       <TableCell>
                         {detailHref && (
-                          <Button variant="ghost" size="icon-sm" render={<Link href={detailHref} />}>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            nativeButton={false}
+                            render={<Link href={detailHref} />}
+                          >
                             <ExternalLink className="size-4" />
                             <span className="sr-only">Open group</span>
                           </Button>
