@@ -155,7 +155,7 @@ export function LoginView() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@atfalalburhan.com"
+                    placeholder="Enter email address"
                     className="pl-8"
                     aria-invalid={!!errors.email}
                     disabled={loginMutation.isPending}

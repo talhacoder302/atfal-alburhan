@@ -190,7 +190,7 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
               <Input
                 id="user-name"
                 className="pl-8"
-                placeholder="Jane Doe"
+                placeholder="Enter full name"
                 disabled={isPending}
                 aria-invalid={!!errors.name}
                 {...register("name")}
@@ -207,7 +207,7 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
                 id="user-email"
                 type="email"
                 className="pl-8"
-                placeholder="jane@atfalalburhan.com"
+                placeholder="Enter email address"
                 disabled={isPending}
                 aria-invalid={!!errors.email}
                 {...register("email")}
