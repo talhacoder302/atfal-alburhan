@@ -10,6 +10,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js",
     "seed:super-admin": "node src/seed/seedSuperAdmin.js",
+    "seed:demo": "node src/seed/seedDemoData.js",
     "migrate:classes-park": "node src/scripts/migrateClassesGroupToPark.js"
   },
   "dependencies": {

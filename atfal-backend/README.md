@@ -22,6 +22,21 @@ Node.js + Express + MongoDB (Mongoose) API.
    npm run seed:super-admin
    ```
 
+   Optionally seed demo data (idempotent — safe to re-run). This adds 5 cities
+   (Lahore, Karachi, Peshawar, Islamabad, Rawalpindi) × 5 parks × 5 groups. Every park gets a Park
+   Admin and a weekly class ("Week 1", "Week 2", …) for every Sunday from
+   6 Sep 2026 up to the day you run it (one completed session each, with
+   attendance taken for every Atfal — re-run it later to add the newer
+   weeks), and every group gets
+   1 Murabbi, 2 Muawin and 8 students. All demo
+   accounts use `@atfal.demo` emails (e.g. `parkadmin.lhr.p1@atfal.demo`,
+   `murabbi.lhr.p1.g1@atfal.demo`, `muawin1.lhr.p1.g1@atfal.demo`) and the
+   password from `SEED_DEMO_PASSWORD` (default `Atfal@12345`):
+
+   ```bash
+   npm run seed:demo
+   ```
+
 4. Start the server:
 
    ```bash
@@ -40,6 +55,7 @@ Node.js + Express + MongoDB (Mongoose) API.
 | `SUPER_ADMIN_NAME` | Used only by `npm run seed:super-admin` |
 | `SUPER_ADMIN_EMAIL` | Used only by `npm run seed:super-admin` |
 | `SUPER_ADMIN_PASSWORD` | Used only by `npm run seed:super-admin` |
+| `SEED_DEMO_PASSWORD` | Password for demo accounts created by `npm run seed:demo` (default `Atfal@12345`) |
 | `FRONTEND_URL` | Origin(s) allowed for CORS + cookies — comma-separated if more than one |
 
 ### Avoiding a port clash with the frontend
