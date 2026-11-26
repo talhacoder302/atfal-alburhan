@@ -1,5 +1,7 @@
 import { apiClient } from "@/lib/api-client";
+import type { ExportFormat, ImportPreview, ImportResult } from "@/types/import";
 import type {
+  StudentImportSample,
   CreateStudentPayload,
   ListStudentsParams,
   ListStudentsResponse,
@@ -35,4 +37,16 @@ export const studentsApi = {
   move: (id: string, group: string) =>
     apiClient.patch<{ student: Student }>(`/students/${id}/move`, { group }),
   remove: (id: string) => apiClient.delete<Record<string, never>>(`/students/${id}`),
+
+  /** Downloads every student matching the list filters (pagination ignored). */
+  exportFile: (params: ListStudentsParams, format: ExportFormat) => {
+    const query = buildQuery({ ...params, page: undefined, limit: undefined });
+    const separator = query ? "&" : "?";
+    return apiClient.download(`/students/export${query}${separator}format=${format}`, `atfal.${format}`);
+  },
+  downloadImportTemplate: () =>
+    apiClient.download("/students/import/template", "atfal-import-template.xlsx"),
+  previewImport: (file: File) =>
+    apiClient.upload<ImportPreview<StudentImportSample>>("/students/import/preview", file),
+  importFile: (file: File) => apiClient.upload<ImportResult>("/students/import", file),
 };

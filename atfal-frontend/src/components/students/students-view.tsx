@@ -17,6 +17,7 @@ import {
   Search,
   ShieldCheck as ShieldCheckIcon,
   ShieldOff,
+  Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -52,18 +53,48 @@ import { ChangeGroupDialog } from "@/components/students/change-group-dialog";
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { StudentViewDialog } from "@/components/students/student-view-dialog";
 import { ForbiddenState } from "@/components/shared/forbidden-state";
+import { ExportMenu } from "@/components/shared/export-menu";
+import { ImportDialog } from "@/components/shared/import-dialog";
 import { TableRowsSkeleton } from "@/components/shared/table-rows-skeleton";
 import { CitySelector, type SelectableCity } from "@/components/shared/city-selector";
 import { ParkSelector, type SelectablePark } from "@/components/shared/park-selector";
 import { GroupSelector, type SelectableGroup } from "@/components/shared/group-selector";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermission } from "@/hooks/use-permission";
-import { useSetStudentStatus, useStudentsList } from "@/hooks/use-students";
+import { useInvalidateStudents, useSetStudentStatus, useStudentsList } from "@/hooks/use-students";
 import { ApiError } from "@/lib/api-client";
 import { GENDER_LABELS } from "@/lib/gender";
 import { PERMISSIONS } from "@/lib/permissions";
+import { studentsApi } from "@/lib/students-api";
 import { getInitials } from "@/lib/utils";
-import type { Student, StudentsStatusFilter } from "@/types/student";
+import type {
+  ListStudentsParams,
+  Student,
+  StudentImportSample,
+  StudentsStatusFilter,
+} from "@/types/student";
+
+const STUDENT_NOUN = { singular: "student", plural: "students" };
+
+function renderImportSample(sample: StudentImportSample) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate font-medium">
+          {sample.name} <span className="font-normal text-muted-foreground">s/o {sample.fatherName}</span>
+        </p>
+        <p className="truncate text-xs text-muted-foreground">{sample.group}</p>
+      </div>
+      <div className="shrink-0 text-right text-xs text-muted-foreground">
+        <p>{sample.dateOfBirth}</p>
+        <p>
+          {GENDER_LABELS[sample.gender]}
+          {!sample.isActive && " · Inactive"}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 const PAGE_SIZE = 10;
 
@@ -77,6 +108,9 @@ function formatDate(value: string) {
 
 export function StudentsView() {
   const hasAccess = usePermission(PERMISSIONS.ATFAL_READ);
+  const canManage = usePermission(PERMISSIONS.ATFAL_MANAGE);
+  const invalidateStudents = useInvalidateStudents();
+  const [importOpen, setImportOpen] = useState(false);
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -87,15 +121,20 @@ export function StudentsView() {
 
   const debouncedSearch = useDebouncedValue(searchInput, 350);
 
-  const { data, isLoading, isFetching, isError, refetch } = useStudentsList({
-    page,
-    limit: PAGE_SIZE,
+  // Shared by the list and Export, so an export is exactly what's on screen
+  // (all pages of it).
+  const filterParams: ListStudentsParams = {
     search: debouncedSearch || undefined,
     group: groupFilter ? groupFilter._id : undefined,
     park: !groupFilter && parkFilter ? parkFilter._id : undefined,
     status: statusFilter,
     sortBy: "name",
     sortOrder: "asc",
+  };
+  const { data, isLoading, isFetching, isError, refetch } = useStudentsList({
+    ...filterParams,
+    page,
+    limit: PAGE_SIZE,
   });
 
   const setStatusMutation = useSetStudentStatus();
@@ -185,10 +224,22 @@ export function StudentsView() {
             Manage registered students across all groups.
           </p>
         </div>
-        <Button onClick={() => setFormDialog({ open: true, student: null })} className="shadow-sm">
-          <Plus className="size-4" />
-          Add student
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportMenu
+            onExport={(format) => studentsApi.exportFile(filterParams, format)}
+            disabled={!data?.pagination.total}
+          />
+          {canManage && (
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="size-4" />
+              Import
+            </Button>
+          )}
+          <Button onClick={() => setFormDialog({ open: true, student: null })} className="shadow-sm">
+            <Plus className="size-4" />
+            Add student
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
@@ -481,6 +532,19 @@ export function StudentsView() {
       />
       <StudentViewDialog student={viewingStudent} onOpenChange={(open) => !open && setViewingStudent(null)} />
       <ChangeGroupDialog student={movingStudent} onOpenChange={(open) => !open && setMovingStudent(null)} />
+      {canManage && (
+        <ImportDialog<StudentImportSample>
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          title="Import Atfal"
+          noun={STUDENT_NOUN}
+          onDownloadTemplate={studentsApi.downloadImportTemplate}
+          onPreview={studentsApi.previewImport}
+          onImport={studentsApi.importFile}
+          onImported={() => invalidateStudents()}
+          renderSample={renderImportSample}
+        />
+      )}
     </div>
   );
 }

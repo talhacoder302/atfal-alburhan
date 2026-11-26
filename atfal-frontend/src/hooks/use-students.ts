@@ -31,6 +31,12 @@ function invalidateStudents(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: STUDENT_PROFILE_QUERY_KEY });
 }
 
+/** For flows outside these hooks (e.g. a bulk import) that change students. */
+export function useInvalidateStudents() {
+  const queryClient = useQueryClient();
+  return () => invalidateStudents(queryClient);
+}
+
 export function useCreateStudent() {
   const queryClient = useQueryClient();
   return useMutation({

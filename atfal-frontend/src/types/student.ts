@@ -62,6 +62,18 @@ export type CreateStudentPayload = {
   isActive?: boolean;
 };
 
+/** A valid row from an import preview, as the server summarises it. */
+export type StudentImportSample = {
+  row: number;
+  name: string;
+  fatherName: string;
+  dateOfBirth: string;
+  gender: Gender;
+  /** "City / Park / Group" */
+  group: string;
+  isActive: boolean;
+};
+
 export type UpdateStudentPayload = {
   name?: string;
   fatherName?: string;

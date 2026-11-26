@@ -29,6 +29,8 @@ app.use(cors({
         return callback(new Error(`Origin ${origin} is not allowed by CORS`));
     },
     credentials: true,
+    // Lets the frontend read the server-chosen filename on file downloads.
+    exposedHeaders: ['Content-Disposition'],
 }));
 
 app.use(cookieParser());
