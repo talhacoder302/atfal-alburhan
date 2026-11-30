@@ -1,5 +1,6 @@
 const User = require(`${__models}/users`);
 const ParkAdminAssignment = require(`${__models}/parkAdminAssignment`);
+const CityMasoolAssignment = require(`${__models}/cityMasoolAssignment`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { ROLES, ROLE_VALUES } = require(`${__utils}/roles`);
 const { escapeRegex } = require(`${__utils}/text`);
@@ -203,6 +204,10 @@ exports.updateUser = async (req, res) => {
         if (role !== undefined && previousRole === ROLES.PARK_ADMIN && role !== ROLES.PARK_ADMIN) {
             await ParkAdminAssignment.deleteMany({ user: user._id });
         }
+        // Same for a Masool's city assignments.
+        if (role !== undefined && previousRole === ROLES.MASOOL && role !== ROLES.MASOOL) {
+            await CityMasoolAssignment.deleteMany({ user: user._id });
+        }
 
         return responseHandler.success(res, { user: user.toJSON() }, "User updated successfully.");
     } catch (error) {
@@ -305,6 +310,7 @@ exports.deleteUser = async (req, res) => {
 
         await user.deleteOne();
         await ParkAdminAssignment.deleteMany({ user: user._id });
+        await CityMasoolAssignment.deleteMany({ user: user._id });
 
         return responseHandler.success(res, {}, "User deleted successfully.");
     } catch (error) {

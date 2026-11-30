@@ -86,8 +86,8 @@ Separately, `src/config/express.js` doesn't hard-fail if the frontend ends up on
 
 ## Phase 2: User Management
 
-- Centralized, RBAC-ready roles live in `src/utils/roles.js` (`ROLES`, `ROLE_VALUES`): `SUPER_ADMIN`, `PARK_ADMIN`, `MURABBI`, `MUAWIN`, `IT_TEAM`, `KHIDMAT_TEAM`. The `User` model's `role` field is an `enum` of these values (replacing the old unused `"Student"` default from before the role system existed).
-- Only `SUPER_ADMIN` can manage users — every `/users` route is guarded by `authenticate` + `checkRole(ROLES.SUPER_ADMIN)`.
+- Centralized, RBAC-ready roles live in `src/utils/roles.js` (`ROLES`, `ROLE_VALUES`): `SUPER_ADMIN`, `MARKAZI_TEAM`, `MASOOL`, `PARK_ADMIN`, `ADMIN_TEAM`, `MURABBI`, `MUAWIN`, `IT_TEAM`, `KHIDMAT_TEAM`. The `User` model's `role` field is an `enum` of these values (replacing the old unused `"Student"` default from before the role system existed).
+- Only `SUPER_ADMIN` can manage users — every write on `/users` is guarded by `authenticate` + `checkRole(ROLES.SUPER_ADMIN)`. Reads (`GET`) also accept the `users.read` permission (held by `MARKAZI_TEAM`).
 - Passwords: required (min 8 chars) on create; optional on update — omit/leave blank to keep the current password. Never returned in any response.
 - Deleting a user is a real (hard) delete, but guarded: a user cannot delete or deactivate their own account, and the last active `SUPER_ADMIN` cannot be deleted or deactivated (to prevent lockout).
 - `checkRole`'s permission-denied branch was corrected from `400 validationError` (with a raw string as the `errors` field) to `403 unauthorized` (with a proper `errors` array) — the intent was already 403-style "access denied," this just fixes the response shape to match `responseHandler`'s own contract. No other auth behavior changed.
@@ -97,11 +97,26 @@ Separately, `src/config/express.js` doesn't hard-fail if the frontend ends up on
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/users` | SUPER_ADMIN | Create a user |
-| `GET` | `/api/v1/users` | SUPER_ADMIN | List users — supports `page`, `limit`, `search` (name/email), `role`, `status` (`active`\|`inactive`), `sortBy`, `sortOrder` |
-| `GET` | `/api/v1/users/:id` | SUPER_ADMIN | Get a single user |
+| `GET` | `/api/v1/users` | `users.read` | List users — supports `page`, `limit`, `search` (name/email), `role`, `status` (`active`\|`inactive`), `sortBy`, `sortOrder` |
+| `GET` | `/api/v1/users/:id` | `users.read` | Get a single user |
 | `PATCH` | `/api/v1/users/:id` | SUPER_ADMIN | Update name/email/role/password (all optional; partial update) |
 | `PATCH` | `/api/v1/users/:id/status` | SUPER_ADMIN | `{ isActive: boolean }` — activate/deactivate |
 | `DELETE` | `/api/v1/users/:id` | SUPER_ADMIN | Delete a user |
+| `GET` | `/api/v1/users/:id/cities` | `users.read` | A Masool's assigned Cities |
+| `PUT` | `/api/v1/users/:id/cities` | SUPER_ADMIN | Assign a City to a Masool — `{ city }`; rejects non-Masool users and duplicates |
+| `DELETE` | `/api/v1/users/:id/cities/:cityId` | SUPER_ADMIN | Remove a City from a Masool |
+
+### View-only roles: Markazi Team & Masool
+
+| Role | Sees | Can change |
+| --- | --- | --- |
+| `MARKAZI_TEAM` | Everything, in every City — all data, dashboards, reports, exports, and user accounts | Nothing |
+| `MASOOL` | Everything inside the City (or Cities) they're assigned to — all of its Parks, Groups, Classes, Atfal, attendance, activities, analytics, reports and exports | Nothing |
+
+- Both hold only `*.read` permissions (`src/utils/permissions.js`), so every write route returns `403`.
+- Scope (`src/utils/scope.js`): `MARKAZI_TEAM` gets the unrestricted scope; `MASOOL` gets the Parks of their assigned Cities, resolved per request from `CityMasoolAssignment` (`src/models/cityMasoolAssignment.js`) — a Park added to their City later is covered immediately.
+- City reads are now scoped too (`getAccessibleCityIds` / `canAccessCity`), so a Masool only sees their own Cities in `/cities`.
+- Changing a user's role away from `MASOOL`, or deleting them, removes their city assignments.
 
 ## Phase 3: Cities & Parks
 
