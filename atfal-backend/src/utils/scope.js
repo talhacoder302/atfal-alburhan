@@ -1,10 +1,12 @@
 const Activity = require(`${__models}/activity`);
+const CityMasoolAssignment = require(`${__models}/cityMasoolAssignment`);
 const Class = require(`${__models}/class`);
 const ClassDate = require(`${__models}/classDate`);
 const Group = require(`${__models}/group`);
 const GroupMurabbi = require(`${__models}/groupMurabbi`);
 const MurabbiMuawin = require(`${__models}/murabbiMuawin`);
 const ParkAdminAssignment = require(`${__models}/parkAdminAssignment`);
+const Park = require(`${__models}/park`);
 const Student = require(`${__models}/student`);
 const { ROLES } = require(`${__utils}/roles`);
 
@@ -15,8 +17,18 @@ const { ROLES } = require(`${__utils}/roles`);
  * SUPER_ADMIN's query is never altered.
  */
 async function getUserScope(user) {
-    if (user.role === ROLES.SUPER_ADMIN) {
+    // MARKAZI_TEAM reaches everything too, but holds only *.read permissions,
+    // so an unrestricted scope never lets it change anything.
+    if (user.role === ROLES.SUPER_ADMIN || user.role === ROLES.MARKAZI_TEAM) {
         return { all: true, parkIds: null, groupIds: null };
+    }
+
+    // A Masool reaches every Park in the Cities they're assigned — resolved
+    // per request, so a Park added to their City later is covered immediately.
+    if (user.role === ROLES.MASOOL) {
+        const cityIds = await CityMasoolAssignment.find({ user: user._id }).distinct("city");
+        const parkIds = cityIds.length ? await Park.find({ city: { $in: cityIds } }).distinct("_id") : [];
+        return { all: false, cityIds, parkIds, groupIds: null };
     }
 
     if (user.role === ROLES.PARK_ADMIN) {
@@ -59,6 +71,27 @@ async function getAccessibleGroupIds(scope) {
         return Group.find({ park: { $in: scope.parkIds } }).distinct("_id");
     }
     return [];
+}
+
+/**
+ * null = no filter needed (matches everything). Otherwise an array, possibly
+ * empty. A Masool's Cities come straight from their assignments (so a City
+ * with no Parks yet is still visible to them); for Park/Group-scoped roles
+ * it's the Cities their reachable Parks belong to.
+ */
+async function getAccessibleCityIds(scope) {
+    if (scope.all) return null;
+    if (Array.isArray(scope.cityIds)) return scope.cityIds;
+    const parkIds = await getAccessibleParkIds(scope);
+    if (!parkIds.length) return [];
+    return Park.find({ _id: { $in: parkIds } }).distinct("city");
+}
+
+async function canAccessCity(scope, cityId) {
+    if (!cityId) return false;
+    const ids = await getAccessibleCityIds(scope);
+    if (ids === null) return true;
+    return ids.some((id) => id.toString() === cityId.toString());
 }
 
 /**
@@ -142,6 +175,8 @@ module.exports = {
     getUserScope,
     getAccessibleParkIds,
     getAccessibleGroupIds,
+    getAccessibleCityIds,
+    canAccessCity,
     scopeParkFilter,
     scopeGroupFilter,
     canAccessPark,

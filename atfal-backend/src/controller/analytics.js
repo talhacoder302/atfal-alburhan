@@ -10,7 +10,7 @@ const { responseHandler } = require(`${__utils}/responseHandler`);
 const { ROLES } = require(`${__utils}/roles`);
 const GroupMurabbi = require(`${__models}/groupMurabbi`);
 const MurabbiMuawin = require(`${__models}/murabbiMuawin`);
-const { getAccessibleParkIds, getAccessibleGroupIds } = require(`${__utils}/scope`);
+const { getAccessibleParkIds, getAccessibleGroupIds, getAccessibleCityIds } = require(`${__utils}/scope`);
 const { resolveDateRange, getStatusSummary } = require(`${__utils}/reportStats`);
 
 const RECENT_SESSIONS_LIMIT = 8;
@@ -76,7 +76,8 @@ exports.getOverview = async (req, res) => {
         }
 
         const [cities, parks, groups, activeAtfal, murabbi, muawin] = await Promise.all([
-            isScoped ? Park.find(parkCountFilter).distinct("city").then((ids) => ids.length) : City.countDocuments(),
+            // Via getAccessibleCityIds so a Masool's assigned City counts even before it has Parks.
+            isScoped ? getAccessibleCityIds(req.scope).then((ids) => ids.length) : City.countDocuments(),
             Park.countDocuments(parkCountFilter),
             Group.countDocuments(groupCountFilter),
             Student.countDocuments({

@@ -2,6 +2,7 @@ const City = require(`${__models}/city`);
 const Park = require(`${__models}/park`);
 const { responseHandler } = require(`${__utils}/responseHandler`);
 const { escapeRegex } = require(`${__utils}/text`);
+const { getAccessibleCityIds, canAccessCity } = require(`${__utils}/scope`);
 
 const MIN_NAME_LENGTH = 2;
 const ALLOWED_SORT_FIELDS = ["name", "createdAt", "updatedAt"];
@@ -90,6 +91,9 @@ exports.listCities = async (req, res) => {
         }
         if (status === "active") filter.isActive = true;
         else if (status === "inactive") filter.isActive = false;
+        // Scoped roles (e.g. a Masool) only ever see their own Cities.
+        const accessibleCityIds = await getAccessibleCityIds(req.scope);
+        if (accessibleCityIds !== null) filter._id = { $in: accessibleCityIds };
 
         const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "name";
         const sortDirection = sortOrder === "desc" ? -1 : 1;
@@ -126,7 +130,9 @@ exports.listCities = async (req, res) => {
 exports.getCity = async (req, res) => {
     try {
         const city = await City.findById(req.params.id).lean();
-        if (!city) {
+        // Out-of-scope reads get the same "not found" as a missing City, so
+        // existence isn't leaked across scopes.
+        if (!city || !(await canAccessCity(req.scope, city._id))) {
             return responseHandler.notFound(res, "City not found.");
         }
         const [withCounts] = await attachParkCounts([city]);

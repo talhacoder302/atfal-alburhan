@@ -29,7 +29,24 @@ const ALL_PERMISSIONS = Object.values(PERMISSIONS);
  * utils/scope.js). SUPER_ADMIN is intentionally absent here: hasPermission()
  * always short-circuits true for it, mirroring the existing checkRole bypass.
  */
+/** Every *.read permission in the city/park/group data model (not users). */
+const DATA_READ_PERMISSIONS = [
+    PERMISSIONS.CITIES_READ,
+    PERMISSIONS.PARKS_READ,
+    PERMISSIONS.GROUPS_READ,
+    PERMISSIONS.ATFAL_READ,
+    PERMISSIONS.CLASSES_READ,
+    PERMISSIONS.ATTENDANCE_READ,
+    PERMISSIONS.ACTIVITIES_READ,
+    PERMISSIONS.ANALYTICS_READ,
+    PERMISSIONS.REPORTS_READ,
+];
+
 const ROLE_PERMISSIONS = Object.freeze({
+    // View-only, everywhere — including user accounts. Changes stay with SUPER_ADMIN.
+    [ROLES.MARKAZI_TEAM]: [...DATA_READ_PERMISSIONS, PERMISSIONS.USERS_READ],
+    // View-only, limited by scope to the Cities they're assigned to (see utils/scope.js).
+    [ROLES.MASOOL]: [...DATA_READ_PERMISSIONS],
     [ROLES.PARK_ADMIN]: [
         PERMISSIONS.PARKS_READ,
         PERMISSIONS.PARKS_MANAGE,
