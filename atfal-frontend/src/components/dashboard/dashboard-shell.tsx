@@ -74,7 +74,7 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     label: "Administration",
-    items: [{ href: "/dashboard/users", label: "Users", icon: UsersIcon, requiredPermission: PERMISSIONS.USERS_MANAGE }],
+    items: [{ href: "/dashboard/users", label: "Users", icon: UsersIcon, requiredPermission: PERMISSIONS.USERS_READ }],
   },
   {
     label: "Programs",
@@ -89,8 +89,8 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: "People",
     items: [
-      { href: "/dashboard/murabbi", label: "Murabbi", icon: GraduationCap, requiredPermission: PERMISSIONS.USERS_MANAGE },
-      { href: "/dashboard/muawin", label: "Muawin", icon: UserCog, requiredPermission: PERMISSIONS.USERS_MANAGE },
+      { href: "/dashboard/murabbi", label: "Murabbi", icon: GraduationCap, requiredPermission: PERMISSIONS.USERS_READ },
+      { href: "/dashboard/muawin", label: "Muawin", icon: UserCog, requiredPermission: PERMISSIONS.USERS_READ },
       { href: "/dashboard/atfal", label: "Atfal", icon: Baby, requiredPermission: PERMISSIONS.ATFAL_READ },
     ],
   },

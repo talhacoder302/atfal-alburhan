@@ -73,7 +73,9 @@ function formatDate(value: string) {
 
 export function UsersView() {
   const { data: currentUser } = useCurrentUser();
-  const hasAccess = usePermission(PERMISSIONS.USERS_MANAGE);
+  const hasAccess = usePermission(PERMISSIONS.USERS_READ);
+  // View-only roles (e.g. Markazi Team) see the list but none of the actions.
+  const canManage = usePermission(PERMISSIONS.USERS_MANAGE) === true;
 
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -151,13 +153,15 @@ export function UsersView() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Manage application users, roles, and access.
+            {canManage ? "Manage application users, roles, and access." : "Application users and their roles."}
           </p>
         </div>
-        <Button onClick={() => setFormDialog({ open: true, user: null })} className="shadow-sm">
-          <Plus className="size-4" />
-          Add user
-        </Button>
+        {canManage && (
+          <Button onClick={() => setFormDialog({ open: true, user: null })} className="shadow-sm">
+            <Plus className="size-4" />
+            Add user
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card p-1.5 shadow-sm sm:flex-row sm:items-center">
@@ -297,7 +301,9 @@ export function UsersView() {
                         <p className="text-sm text-muted-foreground">
                           {hasActiveFilters
                             ? "Try adjusting your search or filters."
-                            : "Get started by adding your first user."}
+                            : canManage
+                              ? "Get started by adding your first user."
+                              : "No users have been added yet."}
                         </p>
                       </div>
                       {hasActiveFilters ? (
@@ -305,10 +311,12 @@ export function UsersView() {
                           Clear filters
                         </Button>
                       ) : (
-                        <Button size="sm" onClick={() => setFormDialog({ open: true, user: null })}>
-                          <Plus className="size-4" />
-                          Add user
-                        </Button>
+                        canManage && (
+                          <Button size="sm" onClick={() => setFormDialog({ open: true, user: null })}>
+                            <Plus className="size-4" />
+                            Add user
+                          </Button>
+                        )
                       )}
                     </div>
                   </TableCell>
@@ -355,29 +363,33 @@ export function UsersView() {
                               <Eye className="size-4" />
                               View details
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setFormDialog({ open: true, user })}>
-                              <Pencil className="size-4" />
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={isSelf || setStatusMutation.isPending}
-                              onClick={() => handleToggleStatus(user)}
-                            >
-                              {user.isActive ? (
-                                <ShieldOff className="size-4" />
-                              ) : (
-                                <ShieldCheckIcon className="size-4" />
-                              )}
-                              {user.isActive ? "Deactivate" : "Activate"}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              disabled={isSelf}
-                              onClick={() => setDeletingUser(user)}
-                            >
-                              <Trash2 className="size-4" />
-                              Delete
-                            </DropdownMenuItem>
+                            {canManage && (
+                              <>
+                                <DropdownMenuItem onClick={() => setFormDialog({ open: true, user })}>
+                                  <Pencil className="size-4" />
+                                  Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={isSelf || setStatusMutation.isPending}
+                                  onClick={() => handleToggleStatus(user)}
+                                >
+                                  {user.isActive ? (
+                                    <ShieldOff className="size-4" />
+                                  ) : (
+                                    <ShieldCheckIcon className="size-4" />
+                                  )}
+                                  {user.isActive ? "Deactivate" : "Activate"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  disabled={isSelf}
+                                  onClick={() => setDeletingUser(user)}
+                                >
+                                  <Trash2 className="size-4" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>

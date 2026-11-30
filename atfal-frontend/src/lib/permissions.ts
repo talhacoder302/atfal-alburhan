@@ -29,7 +29,23 @@ export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
  * backend remains the actual enforcement authority; this never grants access
  * on its own.
  */
+const DATA_READ_PERMISSIONS: Permission[] = [
+  PERMISSIONS.CITIES_READ,
+  PERMISSIONS.PARKS_READ,
+  PERMISSIONS.GROUPS_READ,
+  PERMISSIONS.ATFAL_READ,
+  PERMISSIONS.CLASSES_READ,
+  PERMISSIONS.ATTENDANCE_READ,
+  PERMISSIONS.ACTIVITIES_READ,
+  PERMISSIONS.ANALYTICS_READ,
+  PERMISSIONS.REPORTS_READ,
+];
+
 const ROLE_PERMISSIONS: Partial<Record<Role, Permission[]>> = {
+  // View-only everywhere, including user accounts.
+  MARKAZI_TEAM: [...DATA_READ_PERMISSIONS, PERMISSIONS.USERS_READ],
+  // View-only within the Cities they're assigned to (the backend scopes the data).
+  MASOOL: [...DATA_READ_PERMISSIONS],
   PARK_ADMIN: [
     PERMISSIONS.PARKS_READ,
     PERMISSIONS.PARKS_MANAGE,
