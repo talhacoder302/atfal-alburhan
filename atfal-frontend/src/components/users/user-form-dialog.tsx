@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Mail, Trees, User as UserIcon, X } from "lucide-react";
+import { Building2, Eye, EyeOff, Loader2, Mail, Trees, User as UserIcon, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,22 @@ import { ROLE_DOT_STYLES, ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useCreateUser, useUpdateUser } from "@/hooks/use-users";
 import { useAssignedParks, useAssignPark, useRemovePark } from "@/hooks/use-park-admin-assignments";
+import {
+  MASOOL_QUERY_KEY,
+  useAssignCity,
+  useAssignedCities,
+  useRemoveCity,
+} from "@/hooks/use-masool-assignments";
+import { PARK_ADMIN_QUERY_KEY } from "@/hooks/use-park-admin-assignments";
+import { GROUPS_QUERY_KEY } from "@/hooks/use-groups";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  EMPTY_NEW_USER_ASSIGNMENTS,
+  NewUserAssignmentsField,
+  applyNewUserAssignments,
+  roleHasCreateAssignments,
+  type NewUserAssignments,
+} from "@/components/users/new-user-assignments";
 import type { User } from "@/types/user";
 
 const formSchema = z.object({
@@ -66,12 +82,18 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
   const isEdit = !!user;
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const [isAssigning, setIsAssigning] = useState(false);
+  const isPending = createMutation.isPending || updateMutation.isPending || isAssigning;
   const [showPassword, setShowPassword] = useState(false);
+  // Optional cities/parks/groups picked while *creating* a user — assigned
+  // right after the user is created (each assignment needs the new user's id).
+  const [newAssignments, setNewAssignments] = useState<NewUserAssignments>(EMPTY_NEW_USER_ASSIGNMENTS);
+  const queryClient = useQueryClient();
   const [wasOpen, setWasOpen] = useState(false);
   if (open && !wasOpen) {
     setWasOpen(true);
     setShowPassword(false);
+    setNewAssignments(EMPTY_NEW_USER_ASSIGNMENTS);
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
@@ -89,6 +111,7 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
     defaultValues: DEFAULT_VALUES,
   });
   const watchedRole = watch("role");
+  const watchedIsActive = watch("isActive");
 
   useEffect(() => {
     if (!open) return;
@@ -135,8 +158,31 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
           isActive: values.isActive,
         },
         {
-          onSuccess: () => {
-            toast.success("User created successfully.");
+          onSuccess: async ({ user: created }) => {
+            setIsAssigning(true);
+            const outcome = await applyNewUserAssignments(values.role, created._id, newAssignments, {
+              isActive: values.isActive,
+            });
+            setIsAssigning(false);
+
+            if (outcome.assigned.length || outcome.failed.length) {
+              queryClient.invalidateQueries({ queryKey: MASOOL_QUERY_KEY });
+              queryClient.invalidateQueries({ queryKey: PARK_ADMIN_QUERY_KEY });
+              queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+            }
+
+            if (outcome.failed.length) {
+              // The user exists either way — report what didn't attach so it
+              // can be fixed later, rather than failing the whole create.
+              toast.warning("User created, but some assignments failed.", {
+                description: outcome.failed.map((f) => `${f.label}: ${f.reason}`).join("\n"),
+                duration: 10000,
+              });
+            } else if (outcome.assigned.length) {
+              toast.success(`User created and assigned to ${outcome.assigned.join(", ")}.`);
+            } else {
+              toast.success("User created successfully.");
+            }
             onOpenChange(false);
           },
           onError: handleMutationError,
@@ -172,7 +218,8 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      {/* Wider + scrollable: the optional City → Park → Group pickers can make the form tall. */}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit user" : "Add user"}</DialogTitle>
           <DialogDescription>
@@ -273,6 +320,7 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
           </div>
 
           {isEdit && watchedRole === "PARK_ADMIN" && <ParkAssignmentSection userId={user!._id} />}
+          {isEdit && watchedRole === "MASOOL" && <CityAssignmentSection userId={user!._id} />}
 
           {!isEdit && (
             <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2.5">
@@ -288,6 +336,16 @@ export function UserFormDialog({ open, onOpenChange, user, defaultRole }: UserFo
                 )}
               />
             </div>
+          )}
+
+          {!isEdit && roleHasCreateAssignments(watchedRole) && (
+            <NewUserAssignmentsField
+              role={watchedRole}
+              value={newAssignments}
+              onChange={setNewAssignments}
+              isActive={watchedIsActive}
+              disabled={isPending}
+            />
           )}
 
           <DialogFooter>
@@ -401,6 +459,86 @@ function ParkAssignmentSection({ userId }: { userId: string }) {
                 },
                 onError: showError,
               }
+            );
+          }}
+        >
+          {assignMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : "Add"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Masool counterpart of ParkAssignmentSection — only rendered while editing
+ * an existing MASOOL. A Masool can view everything in these cities (all of
+ * their parks), but change nothing. Saved immediately, like park assignments. */
+function CityAssignmentSection({ userId }: { userId: string }) {
+  const { data, isLoading } = useAssignedCities(userId);
+  const assignedCities = data?.cities ?? [];
+  const assignMutation = useAssignCity();
+  const removeMutation = useRemoveCity();
+
+  const [selectedCity, setSelectedCity] = useState<SelectableCity | null>(null);
+
+  function showError(error: unknown) {
+    const message =
+      error instanceof ApiError
+        ? error.errors?.length
+          ? error.errors.join(" ")
+          : error.message
+        : "Something went wrong. Please try again.";
+    toast.error(message);
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+      <p className="text-sm font-medium">Assigned cities</p>
+      <p className="text-xs text-muted-foreground">
+        This user can view all parks and data in these cities. They cannot make changes.
+      </p>
+
+      {isLoading ? (
+        <Skeleton className="h-8 w-full rounded-md" />
+      ) : assignedCities.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No cities assigned yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {assignedCities.map((city) => (
+            <span
+              key={city._id}
+              className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 py-1 pr-1 pl-2.5 text-xs font-medium text-brand"
+            >
+              <Building2 className="size-3" />
+              {city.name}
+              <button
+                type="button"
+                disabled={removeMutation.isPending}
+                onClick={() => removeMutation.mutate({ userId, cityId: city._id }, { onError: showError })}
+                className="rounded-full p-0.5 hover:bg-brand/20 disabled:opacity-50"
+                aria-label={`Remove ${city.name}`}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[1fr_auto] items-end gap-1.5">
+        <div className="space-y-1">
+          <Label className="text-[11px] text-muted-foreground">City</Label>
+          <CitySelector value={selectedCity} onChange={setSelectedCity} />
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          className="h-9"
+          disabled={!selectedCity || assignMutation.isPending}
+          onClick={() => {
+            if (!selectedCity) return;
+            assignMutation.mutate(
+              { userId, city: selectedCity._id },
+              { onSuccess: () => setSelectedCity(null), onError: showError }
             );
           }}
         >
